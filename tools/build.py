@@ -37,7 +37,7 @@ GUIDES = [
     "docs/DEVELOPMENT.md", "docs/RELEASE.md", "docs/images/active.png", "docs/images/setup.png",
 ]
 EXTRA = GUIDES + [
-    ".gitignore", ".gitattributes",
+    ".gitignore", ".gitattributes", ".github/workflows/build.yaml",
     "package.json", "package-lock.json",
     "tools/build.py", "tools/luci.py", "tools/screenshots.js", "tests/runtime.sh", "tests/luci.js",
     "tests/ui.js", "tests/openwrt.sh", "tests/release.py",

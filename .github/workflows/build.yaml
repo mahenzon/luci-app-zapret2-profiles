@@ -1,0 +1,56 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check shell code and LuCI syntax
+        run: |
+          shellcheck -x -s sh -e SC3043,SC2329 -P app/usr/libexec/zapret2-profiles \
+            app/etc/init.d/zapret2-profiles app/usr/libexec/zapret2-profiles/{run,status} \
+            control/{prerm,postinst,postrm} tests/{runtime,openwrt}.sh
+          node --check app/www/luci-static/resources/view/zapret2-profiles.js
+          node --check tools/screenshots.js
+      - name: Test rules and LuCI with synthetic clients
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 tools/luci.py
+          npm test
+      - name: Verify the package, checksums and rebuild from source
+        id: build
+        run: |
+          version=$(awk '$1 == "Version:" { print $2 }' control/control)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v${version%-r*}" ]]; then
+            echo "Expected tag v${version%-r*} for $version" >&2
+            exit 1
+          fi
+          python3 tools/build.py
+          python3 tests/release.py
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Save the four release files
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: luci-app-zapret2-profiles-${{ steps.build.outputs.version }}
+          path: |
+            dist/*.ipk
+            dist/*_source.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
