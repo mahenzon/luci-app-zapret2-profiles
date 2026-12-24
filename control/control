@@ -1,5 +1,5 @@
 Package: luci-app-zapret2-profiles
-Version: 1.0.0-r3
+Version: 1.0.0
 Architecture: all
 Section: luci
 Priority: optional

@@ -17,7 +17,10 @@ args = parser.parse_args()
 OUT = args.out
 OUT.mkdir(exist_ok=True, parents=True)
 NAME = "luci-app-zapret2-profiles"
-VERSION = re.search(r"^Version: (.+)$", (ROOT / "control/control").read_text(), re.M)[1]
+versions = re.findall(r"^Version: (.*)$", (ROOT / "control/control").read_text(), re.M)
+if len(versions) != 1 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", versions[0]):
+    raise ValueError("Expected one MAJOR.MINOR.PATCH version in control/control")
+VERSION = versions[0]
 PREFIX = f"{NAME}_{VERSION}"
 # Explicit allowlist. Never include a developer's router backup, leases or scratch files.
 DATA = [

@@ -6,16 +6,16 @@ Give your TV a separate IPv4 HTTPS strategy while phones and computers keep usin
 
 The first profile is set up for the official YouTube app. On a 2024 Samsung Tizen TV, the home feed and thumbnails loaded and 4K playback started with this preset. Results depend on the ISP, device and service.
 
-**Version 1.0.0 · IPK r3** requires opkg and an existing compatible Zapret2 installation. [Check your router](docs/COMPATIBILITY.md) before installing. The TV preset was tested on OpenWrt 24.10.4 on Cudy WR3000S v1 with nfqws2 0.9.20260307.
+**Version 1.0.0** requires opkg and an existing compatible Zapret2 installation. [Check your router](docs/COMPATIBILITY.md) before installing. The TV preset was tested on OpenWrt 24.10.4 on Cudy WR3000S v1 with nfqws2 0.9.20260307.
 
 ## Get the installer
 
-From **Releases**, choose `luci-app-zapret2-profiles_1.0.0-r3.zip` for the full offline kit or `luci-app-zapret2-profiles_1.0.0-r3_all.ipk` for just the installer. If you already have the ZIP, extract it into an empty directory. Source snapshots require [a local build](docs/DEVELOPMENT.md).
+From **Releases**, choose `luci-app-zapret2-profiles_1.0.0.zip` for the full offline kit or `luci-app-zapret2-profiles_1.0.0_all.ipk` for just the installer. If you already have the ZIP, extract it into an empty directory. Source snapshots require [a local build](docs/DEVELOPMENT.md).
 
 ## Install in LuCI
 
 1. Verify the extracted ZIP on your computer with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. For a standalone IPK, compare its SHA-256 to its line in the release manifest. Compare against a separately trusted hash before installing a copy from another source.
-2. In LuCI, go to **System → Software → Upload Package** and upload **luci-app-zapret2-profiles_1.0.0-r3_all.ipk**. Leave forced overwrite options off. On first install the package enables this app's startup entry and reloads rpcd to register permissions. Sign in again if necessary.
+2. In LuCI, go to **System → Software → Upload Package** and upload **luci-app-zapret2-profiles_1.0.0_all.ipk**. Leave forced overwrite options off. On first install the package enables this app's startup entry and reloads rpcd to register permissions. Sign in again if necessary.
 3. Open **Services → Zapret2 Profiles**. Check that the main service is running. On a fresh install, **Enable profiles** is off and no profile workers are running. A previous configuration kept by opkg may already be enabled.
 
    ![Fresh install with profiles off and the main Zapret2 service running](docs/images/setup.png)

@@ -67,6 +67,9 @@ package, _ = unpack(assets[ipk])
 require(set(package) == {"debian-binary", "control.tar.gz", "data.tar.gz"}
         and package["debian-binary"] == b"2.0\n", "Unexpected IPK layout")
 control, hooks = unpack(package["control.tar.gz"])
+require(re.findall(rb"^Version: (.*)$", control["control"], re.M) == [version.encode()]
+        and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version),
+        "Expected the same MAJOR.MINOR.PATCH version in the installer and its filename")
 payload, modes = unpack(package["data.tar.gz"])
 require(all(hooks[key] == 0o755 for key in ("postinst", "prerm", "postrm")), "Hook permissions")
 conf = "etc/config/zapret2_profiles"

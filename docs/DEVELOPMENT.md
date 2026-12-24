@@ -44,7 +44,7 @@ The **Build and test** workflow runs on pushes, pull requests and manual dispatc
 Only a push that creates a matching version tag starts the draft job after the build succeeds. This job has `contents: write`. It downloads the artifact from that run, verifies the checksums and tag commit, and creates a GitHub Release **draft** with the [bilingual notes](RELEASE.md) from the ZIP and all four files. A maintainer publishes the release manually. The workflow never installs the IPK on a router.
 
 1. Check that the [MIT license](../LICENSE) is present in the source archive and offline ZIP. Keep the license with the installer when sharing it separately. Check the tracked files, author details, guides, defaults and screenshots for private data. Keep personal backups, logs, engine files and router-specific scripts outside this repository.
-2. Check `control/control` and both guides. The first release uses tag `v1.0.0` for package `1.0.0-r3`. Use a new version and tag for subsequent public releases. Keep published artifacts immutable.
+2. Check `control/control` and both guides. The first release uses tag `v1.0.0` for package `1.0.0`. Use a new version and tag for subsequent public releases. Keep published artifacts immutable.
 3. Wait for the intended commit on `master` to pass CI. When ready to prepare the draft, tag that commit and push the new tag. Wait for the tag run to finish.
 4. Open **Releases** or follow the review link in the job summary. Read the draft, check the tag and download the four attached files into an empty directory. Keep the ZIP intact. Run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Choose **Publish release** only when ready.
 
@@ -52,7 +52,7 @@ If an upload fails, rerun the original tag job. A retry preserves edited notes a
 
 ### Как проверить черновик выпуска
 
-1. Проверьте версию в `control/control`, обе инструкции и [текст выпуска](RELEASE.md). Для пакета `1.0.0-r3` нужен тег `v1.0.0`.
+1. Проверьте версию в `control/control`, обе инструкции и [текст выпуска](RELEASE.md). Для пакета `1.0.0` нужен тег `v1.0.0`.
 2. Дождитесь, пока пройдут проверки нужного коммита в `master`. Поставьте тег на этот коммит и отправьте тег на GitHub. После успешной сборки GitHub Actions создаст черновик с описанием на двух языках и четырьмя файлами.
 3. Откройте **Releases** и проверьте тег и текст черновика. Скачайте все четыре файла в пустую папку. ZIP распаковывать не нужно. Сверьте контрольные суммы командой `sha256sum -c SHA256SUMS` в Linux или `shasum -a 256 -c SHA256SUMS` в macOS. Когда будете готовы, нажмите **Publish release**.
 

@@ -1,8 +1,8 @@
-# Zapret2 Profiles 1.0.0 · OpenWrt IPK r3
+# Zapret2 Profiles 1.0.0
 
 Choose a separate IPv4 HTTPS strategy for a TV or another DHCP client in LuCI. Three profiles share the existing Zapret2 installation. Each supports up to 16 devices and eight exact hostnames. A fresh installation starts with profiles off and no devices selected.
 
-**Download** `luci-app-zapret2-profiles_1.0.0-r3.zip` for the installer, guides in English and Russian, screenshots, source, MIT license and checksums. For just the installer, use `luci-app-zapret2-profiles_1.0.0-r3_all.ipk`. Verify downloads against `SHA256SUMS`.
+**Download** `luci-app-zapret2-profiles_1.0.0.zip` for the installer, guides in English and Russian, screenshots, source, MIT license and checksums. For just the installer, use `luci-app-zapret2-profiles_1.0.0_all.ipk`. Verify downloads against `SHA256SUMS`.
 
 **Requirements** include opkg, firewall4 and an existing compatible Zapret2 installation using queue 300. The TV preset was tested with OpenWrt 24.10.4 on Cudy WR3000S v1 and nfqws2 0.9.20260307. Check the compatibility table in the guide before enabling profiles.
 
@@ -14,7 +14,7 @@ The official YouTube app on a Samsung Tizen TV (2024) loaded the feed, thumbnail
 
 ## Установка
 
-В архиве `luci-app-zapret2-profiles_1.0.0-r3.zip` есть установщик, инструкции на двух языках, снимки экрана, исходный код, лицензия MIT и контрольные суммы. Если нужен только установщик, скачайте `luci-app-zapret2-profiles_1.0.0-r3_all.ipk`. Сверьте контрольные суммы скачанных файлов со значениями в `SHA256SUMS`.
+В архиве `luci-app-zapret2-profiles_1.0.0.zip` есть установщик, инструкции на двух языках, снимки экрана, исходный код, лицензия MIT и контрольные суммы. Если нужен только установщик, скачайте `luci-app-zapret2-profiles_1.0.0_all.ipk`. Сверьте контрольные суммы скачанных файлов со значениями в `SHA256SUMS`.
 
 Нужны opkg, firewall4 и работающий Zapret2 с очередью 300. Настройки для телевизора проверили на Cudy WR3000S v1 с OpenWrt 24.10.4 и nfqws2 0.9.20260307. Перед установкой проверьте по таблице совместимости в инструкции, подходит ли пакет для вашего роутера.
 
