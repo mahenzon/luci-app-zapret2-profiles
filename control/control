@@ -1,0 +1,7 @@
+Package: luci-app-zapret2-profiles
+Version: 1.0.0-r3
+Architecture: all
+Section: luci
+Priority: optional
+Depends: luci-base, rpcd-mod-file, rpcd-mod-luci, firewall4
+Description: Per-device IPv4 HTTPS profiles for an existing compatible Zapret2 service

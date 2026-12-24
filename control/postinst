@@ -1,0 +1,9 @@
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] || {
+    rm -f /tmp/luci-indexcache*
+    svc=/etc/init.d/zapret2-profiles
+    if [ "$PKG_UPGRADE" != 1 ]; then "$svc" enable || exit 1; fi
+    if "$svc" enabled; then "$svc" start || exit 1; fi
+    /etc/init.d/rpcd reload || echo "Refresh rpcd to load the LuCI permissions." >&2
+}
+exit 0
