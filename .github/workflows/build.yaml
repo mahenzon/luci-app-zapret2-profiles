@@ -12,6 +12,9 @@ jobs:
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -36,6 +39,7 @@ jobs:
         id: build
         run: |
           version=$(awk '$1 == "Version:" { print $2 }' control/control)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$ ]] || exit 1
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v${version%-r*}" ]]; then
             echo "Expected tag v${version%-r*} for $version" >&2
             exit 1
@@ -44,6 +48,7 @@ jobs:
           python3 tests/release.py
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Save the four release files
+        id: upload
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: luci-app-zapret2-profiles-${{ steps.build.outputs.version }}
@@ -54,3 +59,80 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
           compression-level: 0
+
+  draft:
+    needs: package
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: release-draft-${{ github.ref }}
+    steps:
+      - name: Download the verified build from this run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Prepare a draft for manual review
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const { createHash } = require('node:crypto');
+            const { execFileSync } = require('node:child_process');
+            const version = process.env.VERSION;
+            const tag = 'v' + version.replace(/-r\d+$/, '');
+            if (context.ref !== 'refs/tags/' + tag)
+              throw new Error('Tag does not match the verified package');
+
+            const prefix = 'luci-app-zapret2-profiles_' + version;
+            const names = [prefix + '_all.ipk', prefix + '_source.tar.gz', prefix + '.zip', 'SHA256SUMS'];
+            const files = names.map(name => {
+              const data = fs.readFileSync('dist/' + name);
+              const hash = createHash('sha256').update(data).digest('hex');
+              return { name, data, hash };
+            });
+            const manifest = files.slice(0, 3).map(f => f.hash + '  ' + f.name + '\n').join('');
+            if (manifest !== files[3].data.toString())
+              throw new Error('Downloaded assets failed checksum verification');
+            const body = execFileSync('unzip', ['-p', 'dist/' + prefix + '.zip', 'docs/RELEASE.md'],
+              { encoding: 'utf8' }).trim();
+            if (!body.includes(names[0])) throw new Error('Missing or outdated release notes');
+
+            const repo = context.repo;
+            const api = github.rest.repos;
+            const { data: commit } = await api.getCommit({ ...repo, ref: context.ref });
+            if (commit.sha !== context.sha) throw new Error('Tag moved after the build');
+
+            // Listing releases also finds drafts. Preserve notes edited during review.
+            const releases = await github.paginate(api.listReleases, { ...repo, per_page: 100 });
+            let release = releases.find(r => r.tag_name === tag);
+            if (release && !release.draft) {
+              core.notice('Already published. Leaving this release unchanged.');
+              return;
+            }
+            if (!release) {
+              ({ data: release } = await api.createRelease({
+                ...repo, tag_name: tag, target_commitish: context.sha,
+                name: 'Zapret2 Profiles ' + tag, body, draft: true
+              }));
+            }
+            if (!release.draft) throw new Error('Expected an unpublished draft');
+            for (const { name, data, hash } of files) {
+              // A rerun may complete a partial upload, but never replaces an asset.
+              let asset = release.assets.find(a => a.name === name);
+              if (!asset) {
+                ({ data: asset } = await api.uploadReleaseAsset({
+                  ...repo, release_id: release.id, name, data
+                }));
+              }
+              if (asset.state !== 'uploaded' || asset.size !== data.length ||
+                  (asset.digest && asset.digest !== 'sha256:' + hash))
+                throw new Error('Review conflicting or incomplete draft asset: ' + name);
+            }
+            core.notice('Draft ready for review: ' + release.html_url);
+            await core.summary.addLink('Review the release draft', release.html_url).write();

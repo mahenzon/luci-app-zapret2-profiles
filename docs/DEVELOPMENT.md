@@ -39,12 +39,24 @@ To regenerate the two PNGs, run `npm run screenshots` with Google Chrome install
 
 ## GitHub Actions and release checklist
 
-The **Build and test** workflow runs on pushes, pull requests and manual dispatch. It uses a read-only repository token. It checks shell and JavaScript syntax, runs both fixtures, verifies the release and uploads the four files as a downloadable workflow artifact. There is no publishing step. The workflow never installs the IPK on a router.
+The **Build and test** workflow runs on pushes, pull requests and manual dispatch. Its read-only build job checks shell and JavaScript syntax, runs both fixtures, verifies the package and uploads all four files as one workflow artifact.
+
+Only a push that creates a matching version tag starts the draft job after the build succeeds. This job has `contents: write`. It downloads the artifact from that run, verifies the checksums and tag commit, and creates a GitHub Release **draft** with the [bilingual notes](RELEASE.md) from the ZIP and all four files. A maintainer publishes the release manually. The workflow never installs the IPK on a router.
 
 1. Check that the [MIT license](../LICENSE) is present in the source archive and offline ZIP. Keep the license with the installer when sharing it separately. Check the tracked files, author details, guides, defaults and screenshots for private data. Keep personal backups, logs, engine files and router-specific scripts outside this repository.
 2. Check `control/control` and both guides. The first release uses tag `v1.0.0` for package `1.0.0-r3`. Use a new version and tag for subsequent public releases. Keep published artifacts immutable.
-3. Run the tests and inspect the output. When publication is authorized, run CI on the intended tag. Download its workflow artifact and extract the outer artifact archive into an empty directory. Keep the inner release ZIP intact. Run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS.
-4. Use [the bilingual release notes](RELEASE.md) as the draft text. Attach the four files from one verified build. Check the tag and checksums before publishing. The automatic GitHub source snapshots alone do not include an installer.
+3. Wait for the intended commit on `master` to pass CI. When ready to prepare the draft, tag that commit and push the new tag. Wait for the tag run to finish.
+4. Open **Releases** or follow the review link in the job summary. Read the draft, check the tag and download the four attached files into an empty directory. Keep the ZIP intact. Run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Choose **Publish release** only when ready.
+
+If an upload fails, rerun the original tag job. A retry preserves edited notes and fills in missing files. It stops on a conflicting asset and leaves published releases untouched. Starting a new manual workflow run only builds and tests.
+
+### Как проверить черновик выпуска
+
+1. Проверьте версию в `control/control`, обе инструкции и [текст выпуска](RELEASE.md). Для пакета `1.0.0-r3` нужен тег `v1.0.0`.
+2. Дождитесь, пока пройдут проверки нужного коммита в `master`. Поставьте тег на этот коммит и отправьте тег на GitHub. После успешной сборки GitHub Actions создаст черновик с описанием на двух языках и четырьмя файлами.
+3. Откройте **Releases** и проверьте тег и текст черновика. Скачайте все четыре файла в пустую папку. ZIP распаковывать не нужно. Сверьте контрольные суммы командой `sha256sum -c SHA256SUMS` в Linux или `shasum -a 256 -c SHA256SUMS` в macOS. Когда будете готовы, нажмите **Publish release**.
+
+Если загрузка прервалась, повторите задание для исходного тега. Оно сохранит ваши правки и добавит недостающие файлы. При конфликте файлов задание остановится. Опубликованные выпуски останутся без изменений. Кнопка **Run workflow** запускает только сборку и проверки.
 
 ## Optional isolated integration lab
 
