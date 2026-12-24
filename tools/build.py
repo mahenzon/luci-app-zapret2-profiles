@@ -35,8 +35,9 @@ DATA = [
     "www/luci-static/resources/view/zapret2-profiles.js",
 ]
 CONTROL = ["control", "conffiles", "postinst", "prerm", "postrm"]
+READMES = ("README.md", "README.en.md")
 GUIDES = [
-    "LICENSE", "README.md", "README.ru.md", "PERFORMANCE.md",
+    "LICENSE", *READMES, "PERFORMANCE.md",
     "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.ru.md", "docs/images/active.png", "docs/images/setup.png",
 ]
 EXTRA = GUIDES + [
@@ -95,7 +96,7 @@ if not args.ipk_only:
     source = ["app/" + p for p in DATA] + ["control/" + p for p in CONTROL] + EXTRA
     assets[PREFIX + "_source.tar.gz"] = archive({"zapret2-profiles/" + p: b for p, b in files("", source).items()})
     bundle = {**assets, **files("", GUIDES)}
-    for guide in ("README.md", "README.ru.md"):
+    for guide in READMES:
         if (PREFIX + "_all.ipk").encode() not in bundle[guide]:
             raise ValueError(f"Update {guide} for the new release")
     bundle["SHA256SUMS"] = checksums(bundle)

@@ -1,6 +1,6 @@
 # Настройка и диагностика
 
-[Установка](../README.ru.md) · [English](COMPATIBILITY.md)
+[Установка](../README.md) · [English](COMPATIBILITY.md)
 
 ## Совместимость
 

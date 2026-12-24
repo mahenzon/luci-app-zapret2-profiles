@@ -1,35 +1,41 @@
-# Zapret2 Profiles for OpenWrt
+# Zapret2 Profiles для OpenWrt
 
-[Русская инструкция](README.ru.md)
+[English](README.en.md)
 
-Zapret2 Profiles lets you choose one or more devices in LuCI and give them a separate Zapret2 strategy for specific domains. Other devices keep their existing settings.
+В LuCI можно задать отдельную стратегию Zapret2 для одного или нескольких устройств. Вы выбираете, для каких доменов она действует. На остальных устройствах настройки не изменятся.
 
-A common example is a TV where YouTube works in the browser but the official app won't load the home feed. If this happens on a phone, set-top box or computer, select that device in the profile instead.
+Типичный пример — на телевизоре YouTube работает в браузере, а официальное приложение не загружает ленту. Если это случилось на телефоне, приставке или компьютере, выберите в профиле это устройство вместо телевизора.
 
-> **Check IPv6 first.** If the device already has IPv6 internet access, open **Services → Zapret2 → Settings → Main settings** in LuCI. If `DISABLE_IPV6` is checked, uncheck it and click **Save & Apply**. This enables IPv6 processing in the main Zapret2 service for the whole network. Reopen YouTube. If the feed, thumbnails and videos load, you can skip this package.
+> [!TIP]
+> **Сначала проверьте IPv6**
+>
+> Если устройство уже выходит в интернет по IPv6, откройте в LuCI **Службы → Zapret2 → Настройки (Settings) → Main settings**.
+> Если стоит галочка `DISABLE_IPV6`, снимите её и нажмите **Сохранить и применить**. Основной Zapret2 начнёт обрабатывать IPv6 для всей сети.
+>
+> Заново откройте YouTube. Если лента, обложки и видео загружаются, пакет не нужен.
 
-You need LuCI, `opkg` and a working [Zapret2](https://github.com/remittor/zapret-openwrt/wiki/Installing-zapret%E2%80%90openwrt-packages) installation. Each device must get its IPv4 address from the router over DHCP. [Check compatibility](docs/COMPATIBILITY.md)
+Для установки нужны LuCI, `opkg` и настроенный [Zapret2](https://github.com/remittor/zapret-openwrt/wiki/Installing-zapret%E2%80%90openwrt-packages). Устройство должно получать IPv4-адрес от роутера по DHCP. [Совместимость](docs/COMPATIBILITY.ru.md)
 
-**Resource use.** On a Cudy WR3000S, a pre-release build used about 76 KiB of storage. One profile averaged 0.32% CPU without video playback. In a separate ARM64 test, one idle profile used about 1.5 MiB of RAM. [Check your router](PERFORMANCE.md)
+**Расход ресурсов.** На Cudy WR3000S тестовая сборка заняла около 76 КиБ на диске. Один профиль без видео использовал в среднем 0,32% CPU. В отдельном тесте на ARM64 профиль в простое занял около 1,5 МиБ оперативной памяти. [Как проверить свой роутер](PERFORMANCE.md#расход-ресурсов)
 
-## Install
+## Установка
 
-1. Download `luci-app-zapret2-profiles_1.0.0_all.ipk` from [Releases](https://github.com/mahenzon/luci-app-zapret2-profiles/releases). If you have the ZIP, extract it and use the `.ipk` inside.
-2. In your router's web interface, open **System → Software → Upload Package…**. Select the `.ipk` and confirm installation.
-3. Open **Services → Zapret2 Profiles**. If the menu entry is missing, sign out of LuCI and sign back in.
+1. Скачайте `luci-app-zapret2-profiles_1.0.0_all.ipk` из [Releases](https://github.com/mahenzon/luci-app-zapret2-profiles/releases). Если скачали ZIP, распакуйте его и выберите файл `.ipk`.
+2. В LuCI откройте **Система → Пакеты** (System → Software). Нажмите **Загрузить пакет…** (Upload Package…), выберите файл `.ipk` и подтвердите установку.
+3. Откройте **Службы → Zapret2 Profiles** (Services → Zapret2 Profiles). Если пункт не появился, выйдите из LuCI и войдите снова.
 
-## Example setup for the YouTube app on a TV
+## Пример настройки YouTube на телевизоре
 
-1. Turn on the TV. Under **Profile 1 → Devices**, select your TV. If it's missing, enter the MAC address of its current Wi-Fi or Ethernet connection.
-2. Leave **Use this profile** checked. The first profile already has the `YouTube TV · fake + multisplit` strategy and three domains.
-3. Check **Enable profiles** and click **Save & Apply**.
+1. Включите телевизор и выберите его в **Profile 1 → Devices**. Если телевизора нет в списке, введите MAC-адрес его текущего подключения (Wi-Fi или Ethernet).
+2. Оставьте галочку **Use this profile**. Стратегия `YouTube TV · fake + multisplit` и три домена уже заданы.
+3. Включите **Enable profiles** и нажмите **Сохранить и применить** (Save & Apply).
 
-Wait about 30 seconds, then click **Refresh status**. When the first profile shows **Active**, reopen the official YouTube app on the TV. Scroll to a new row, check the thumbnails and play a video.
+Примерно через 30 секунд нажмите **Refresh status**. Если у первого профиля появился статус `Active`, заново откройте официальное приложение YouTube на телевизоре. Прокрутите ленту, проверьте обложки и запустите видео.
 
-[Example TV profile](docs/images/active.png) · [Other devices and domains](docs/COMPATIBILITY.md#other-devices-and-domains) · [Troubleshooting](docs/COMPATIBILITY.md#troubleshooting)
+[Пример настроенного профиля](docs/images/active.png) · [Другие устройства и домены](docs/COMPATIBILITY.ru.md#другие-устройства-и-домены) · [Что делать, если не работает](docs/COMPATIBILITY.ru.md#диагностика)
 
-## Turn profiles off
+## Как отключить
 
-Uncheck **Enable profiles** and click **Save & Apply**. Your device and domain lists stay saved.
+Снимите галочку **Enable profiles** и нажмите «Сохранить и применить». Списки устройств и доменов останутся на роутере.
 
-[Backup](docs/COMPATIBILITY.md#backup) · [MIT license](LICENSE)
+[Резервная копия](docs/COMPATIBILITY.ru.md#резервная-копия) · [Лицензия MIT](LICENSE)

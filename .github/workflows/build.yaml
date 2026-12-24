@@ -124,7 +124,7 @@ jobs:
                 (!r.tag_name || r.tag_name.startsWith('untagged-')));
               if (existing) throw new Error('Review the existing untagged draft: ' + existing.html_url);
               const base = `${context.serverUrl}/${repo.owner}/${repo.repo}/blob/${tag}`;
-              const body = `[Инструкция](${base}/README.ru.md) · [English guide](${base}/README.md) · opkg · DHCPv4 · IPv4 TCP/443`;
+              const body = `[Инструкция](${base}/README.md) · [English guide](${base}/README.en.md) · opkg · DHCPv4 · IPv4 TCP/443`;
               ({ data: release } = await api.createRelease({
                 ...repo, tag_name: tag, target_commitish: context.sha,
                 name: title, body, draft: true, generate_release_notes: false

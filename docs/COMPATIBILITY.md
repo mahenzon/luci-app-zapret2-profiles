@@ -1,6 +1,6 @@
 # Setup and troubleshooting
 
-[Installation](../README.md) · [По-русски](COMPATIBILITY.ru.md)
+[Installation](../README.en.md) · [По-русски](COMPATIBILITY.ru.md)
 
 ## Compatibility
 
