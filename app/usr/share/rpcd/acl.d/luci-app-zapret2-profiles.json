@@ -1,0 +1,11 @@
+{
+  "luci-app-zapret2-profiles": {
+    "description": "Manage device profiles for the existing Zapret2 service",
+    "read": {
+      "uci": [ "zapret2_profiles" ],
+      "ubus": { "file": [ "exec" ], "luci-rpc": [ "getHostHints" ] },
+      "file": { "/usr/libexec/zapret2-profiles/status": [ "exec" ] }
+    },
+    "write": { "uci": [ "zapret2_profiles" ] }
+  }
+}
