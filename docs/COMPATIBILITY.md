@@ -6,9 +6,15 @@
 
 Use OpenWrt with LuCI, `opkg`, `firewall4` and [remittor's Zapret2](https://github.com/remittor/zapret-openwrt). The original Zapret and firmware with only `apk` are unsupported.
 
+The router must send packets to the main Zapret2 service through queue 300. After installation, open **Services → Zapret2 Profiles** and click **Refresh status**. The message `Main Zapret2 is running on queue 300.` confirms that the app found the main service and its rules.
+
 Profiles cover IPv4 TCP port 443 only. IPv6 and QUIC keep their existing handling. If two sites share an IP address, the first packets for the other site on the selected device can also enter the profile queue.
 
-In a pre-release test, a Samsung Tizen TV (2024) loaded the YouTube feed and thumbnails and started 4K playback. Results depend on the ISP and device.
+### Why the example uses a TV
+
+On a Samsung Tizen TV (2024), YouTube worked over IPv6 in the browser. When the official YouTube app opened on the same TV, IPv4 connections to YouTube stalled. The app showed a network error after about 30 seconds.
+
+With a separate profile on a pre-release build, the app signed in, loaded the feed and thumbnails, and started 4K playback. Results depend on the ISP and device. Test the app that originally failed.
 
 | Router | OpenWrt | nfqws2 |
 | --- | --- | --- |
@@ -22,10 +28,10 @@ Open **Services → Zapret2 Profiles** and click **Refresh status**. [Fresh inst
 | --- | --- |
 | Dependencies missing during installation | Go to **System → Software**, click **Update lists…** and retry the IPK installation. |
 | Titles load but thumbnails stay gray | Add `i.ytimg.com` to **Exact domains** if missing. Save, wait 30 seconds and scroll to new rows. |
-| The feed won't load | Check for both `www.youtube.com` and `youtube.com` in the first profile. Confirm you selected the right TV. |
-| No matching DHCP lease | Turn on the TV and check its MAC. Wi-Fi and Ethernet use different addresses. DHCP reservations work. A static IP set on the TV without a DHCP lease won't match. |
+| The YouTube feed won't load | Check for both `www.youtube.com` and `youtube.com` in the profile. Confirm you selected the right device under **Devices**. |
+| No matching DHCP lease | Turn on the device and check its MAC address. Wi-Fi and Ethernet use different addresses. DHCP reservations work. A static IP set on the device without a DHCP lease won't match. |
 | No IPv4 DNS answers | Check domain spelling and the router's DNS. At least one public IPv4 address is required. |
-| Active but the packet count stays flat | Reopen the app and click **Refresh status**. Check for IPv6, QUIC, different DNS answers on the TV or traffic offloading. |
+| Active but the packet count stays flat | Reopen the app and click **Refresh status**. Check for IPv6, QUIC, different DNS answers on the device or traffic offloading. |
 | Waiting for Zapret2 | Check the main service, queue 300 and the Zapret2 files. |
 | Check worker or queue conflict, Firewall update failed or Refresh overdue | Check the system log and queues 302–304. After fixing the cause, restart `zapret2-profiles` under **System → Startup**. |
 | Cannot read live status | Sign out of LuCI and sign back in. |
@@ -41,11 +47,11 @@ Run `/usr/libexec/zapret2-profiles/status` over SSH for a read-only summary. The
 
 ## Other devices and domains
 
-For another TV with the same settings, add it to **Devices** in the first profile. Devices in one profile share an nfqws2 process. [Memory use](../PERFORMANCE.md)
+To use the YouTube preset on another device, select it under **Profile 1 → Devices**. Add any other devices that need the same settings to this list. Devices in one profile share an nfqws2 process. [Resource use](../PERFORMANCE.md)
 
-For a different strategy, open **Profile 2** or **Profile 3**. Check **Use this profile**, select devices and choose a **Strategy**. Add each hostname separately under **Exact domains**. Use ASCII or Punycode without `https://`, paths or wildcards. Click **Save & Apply**.
+For different domains or a different strategy, open **Profile 2** or **Profile 3**. Check **Use this profile**, select devices under **Devices** and choose a **Strategy**. Add each hostname separately under **Exact domains**. Use ASCII or Punycode without `https://`, paths or wildcards.
 
-Each profile supports up to 16 devices and 8 domains. Each device can belong to one enabled profile. Uncheck **Use this profile** on any empty profiles.
+Each profile supports up to 16 devices and 8 domains. Each device can belong to one enabled profile. Uncheck **Use this profile** on any empty profiles. Check **Enable profiles** and click **Save & Apply**.
 
 ## Verify a download
 

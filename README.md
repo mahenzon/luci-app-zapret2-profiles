@@ -2,9 +2,15 @@
 
 [Русская инструкция](README.ru.md)
 
-If YouTube works on your phone but the TV app won't load the home feed, give the TV its own Zapret2 strategy. Other devices keep their existing settings.
+Zapret2 Profiles lets you choose one or more devices in LuCI and give them a separate Zapret2 strategy for specific domains. Other devices keep their existing settings.
 
-You need LuCI, `opkg` and [Zapret2](https://github.com/remittor/zapret-openwrt/wiki/Installing-zapret%E2%80%90openwrt-packages) running on queue 300. The TV must get its IPv4 address from the router over DHCP. [Check compatibility](docs/COMPATIBILITY.md)
+A common example is a TV where YouTube works in the browser but the official app won't load the home feed. If this happens on a phone, set-top box or computer, select that device in the profile instead.
+
+> **Check IPv6 first.** If the device already has IPv6 internet access, open **Services → Zapret2 → Settings → Main settings** in LuCI. If `DISABLE_IPV6` is checked, uncheck it and click **Save & Apply**. This enables IPv6 processing in the main Zapret2 service for the whole network. Reopen YouTube. If the feed, thumbnails and videos load, you can skip this package.
+
+You need LuCI, `opkg` and a working [Zapret2](https://github.com/remittor/zapret-openwrt/wiki/Installing-zapret%E2%80%90openwrt-packages) installation. Each device must get its IPv4 address from the router over DHCP. [Check compatibility](docs/COMPATIBILITY.md)
+
+**Resource use.** On a Cudy WR3000S, a pre-release build used about 76 KiB of storage. One profile averaged 0.32% CPU without video playback. In a separate ARM64 test, one idle profile used about 1.5 MiB of RAM. [Check your router](PERFORMANCE.md)
 
 ## Install
 
@@ -12,18 +18,18 @@ You need LuCI, `opkg` and [Zapret2](https://github.com/remittor/zapret-openwrt/w
 2. In your router's web interface, open **System → Software → Upload Package…**. Select the `.ipk` and confirm installation.
 3. Open **Services → Zapret2 Profiles**. If the menu entry is missing, sign out of LuCI and sign back in.
 
-## Set up YouTube on your TV
+## Example setup for the YouTube app on a TV
 
 1. Turn on the TV. Under **Profile 1 → Devices**, select your TV. If it's missing, enter the MAC address of its current Wi-Fi or Ethernet connection.
 2. Leave **Use this profile** checked. The first profile already has the `YouTube TV · fake + multisplit` strategy and three domains.
 3. Check **Enable profiles** and click **Save & Apply**.
 
-Wait about 30 seconds, then click **Refresh status**. When the first profile shows **Active**, reopen YouTube on the TV, scroll to a new row and play a video.
+Wait about 30 seconds, then click **Refresh status**. When the first profile shows **Active**, reopen the official YouTube app on the TV. Scroll to a new row, check the thumbnails and play a video.
 
-[Example TV profile](docs/images/active.png) · [Troubleshooting](docs/COMPATIBILITY.md#troubleshooting)
+[Example TV profile](docs/images/active.png) · [Other devices and domains](docs/COMPATIBILITY.md#other-devices-and-domains) · [Troubleshooting](docs/COMPATIBILITY.md#troubleshooting)
 
 ## Turn profiles off
 
 Uncheck **Enable profiles** and click **Save & Apply**. Your device and domain lists stay saved.
 
-[Other devices and domains](docs/COMPATIBILITY.md#other-devices-and-domains) · [Backup](docs/COMPATIBILITY.md#backup) · [MIT license](LICENSE)
+[Backup](docs/COMPATIBILITY.md#backup) · [MIT license](LICENSE)
