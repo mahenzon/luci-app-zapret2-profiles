@@ -1,0 +1,13 @@
+{
+  "name": "zapret2-profiles-tests",
+  "private": true,
+  "description": "Development tools only. No Node.js packages are installed on OpenWrt.",
+  "scripts": {
+    "test": "sh tests/runtime.sh && node tests/ui.js build/luci",
+    "screenshots": "node tools/screenshots.js"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0",
+    "playwright-core": "1.66.1"
+  }
+}

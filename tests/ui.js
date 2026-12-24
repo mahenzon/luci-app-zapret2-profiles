@@ -1,0 +1,62 @@
+// Use the original LuCI widgets in an offline DOM. Only ubus data is simulated.
+const { JSDOM } = require('jsdom');
+const { scripts, mount } = require('./luci');
+const assert = require('node:assert/strict');
+const w = new JSDOM('<div id="maincontent"><div id="view"></div></div>', {
+	url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true
+}).window;
+async function test() {
+	const { root, data, tv, dom, setOutput } = await mount({ scripts: scripts(process.argv[2]), scene: 'test', w });
+	assert.match(root.textContent, /Profiles are off\. Main Zapret2 is running on queue 300\./);
+	assert.match(root.textContent, /i\.ytimg\.com/);
+	assert.match(root.textContent, /Living room TV · 192\.0\.2\.10 · 02/);
+	assert.equal(root.querySelectorAll('img[src=x]').length, 0);
+	assert.equal(root.querySelectorAll('.cbi-tabmenu li').length, 3);
+	const map = dom.findClassInstance(root.querySelector('.cbi-map'));
+	const [main, rules] = map.children;
+	const field = key => rules.getUIElement('rules', key);
+	const enable = main.getUIElement('main', 'enabled');
+	enable.setValue('1');
+	await assert.rejects(map.parse(), /MAC addresses/);
+	field('devices1').setValue([tv]);
+	await map.parse();
+	assert.equal(data.main.enabled, '1');
+	assert.equal(data.rules.devices1[0], tv);
+	assert.equal(data.rules.domains1.join(' '), 'www.youtube.com youtube.com i.ytimg.com');
+	field('enabled2').setValue('1');
+	field('domains2').setValue(['example.org']);
+	field('devices2').setValue([tv]);
+	await assert.rejects(map.parse(), /only once/);
+	field('devices2').setValue(['02:00:00:00:00:02']);
+	await map.parse();
+	assert.equal(data.rules.devices2[0], '02:00:00:00:00:02');
+	field('domains2').setValue(['Example.org', 'example.org']);
+	await assert.rejects(map.parse(), /repeated domains/);
+	field('domains2').setValue(['https://example.org/']);
+	await assert.rejects(map.parse(), /domain names/);
+	enable.setValue('0');
+	await map.parse();
+	assert.equal(data.main.enabled, '0');
+	setOutput('core ready\nenabled 1\n1 active 1 4 25 2\n2 stale\n3 off\n');
+	root.querySelector('button').click();
+	await new Promise(resolve => setImmediate(resolve));
+	assert.match(root.textContent, /25 outbound packets/);
+	assert.match(root.textContent, /1 of 2 devices matched/);
+	assert.match(root.textContent, /Refresh overdue/);
+	setOutput('core ready\nenabled 1\n1 active 1 1 1 1\n2 off\n3 off\n');
+	let scheduled;
+	const timeout = w.setTimeout;
+	w.setTimeout = cb => { scheduled = cb; };
+	w.document.dispatchEvent(new w.CustomEvent('uci-applied'));
+	w.setTimeout = timeout;
+	await scheduled();
+	assert.match(root.textContent, /1 device · 1 address · 1 outbound packet/);
+	assert.equal(field('devices1').getValue()[0], tv);
+	setOutput('');
+	root.querySelector('button').click();
+	await new Promise(resolve => setImmediate(resolve));
+	assert.match(root.textContent, /Cannot read live status/);
+	assert.doesNotMatch(root.textContent, /Active ·/);
+	console.log('LuCI render, validation, save and status refresh passed');
+}
+test().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => w.close());
