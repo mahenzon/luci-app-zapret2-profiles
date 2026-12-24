@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Build a reproducible OpenWrt 24.10 IPK."""
+"""Build a reproducible OpenWrt 24.10 IPK plus an offline sharing bundle."""
 import argparse
 import gzip
+import hashlib
 import io
 import re
 import tarfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("out", nargs="?", type=Path, default=ROOT / "dist")
+parser.add_argument("--ipk-only", action="store_true", help="Skip the source and ZIP bundle")
 args = parser.parse_args()
 OUT = args.out
 OUT.mkdir(exist_ok=True, parents=True)
@@ -29,6 +32,16 @@ DATA = [
     "www/luci-static/resources/view/zapret2-profiles.js",
 ]
 CONTROL = ["control", "conffiles", "postinst", "prerm", "postrm"]
+GUIDES = [
+    "LICENSE", "README.md", "README.ru.md", "PERFORMANCE.md", "docs/COMPATIBILITY.md",
+    "docs/DEVELOPMENT.md", "docs/RELEASE.md", "docs/images/active.png", "docs/images/setup.png",
+]
+EXTRA = GUIDES + [
+    ".gitignore", ".gitattributes",
+    "package.json", "package-lock.json",
+    "tools/build.py", "tools/luci.py", "tools/screenshots.js", "tests/runtime.sh", "tests/luci.js",
+    "tests/ui.js", "tests/openwrt.sh", "tests/release.py",
+]
 EXEC = {"run", "status", "zapret2-profiles", "postinst", "prerm", "postrm", "runtime.sh", "openwrt.sh"}
 
 def archive(items):
@@ -61,6 +74,9 @@ def files(folder, names):
         result[name] = path.read_bytes()
     return result
 
+def checksums(items):
+    return "".join(f"{hashlib.sha256(b).hexdigest()}  {p}\n" for p, b in items.items()).encode()
+
 data = files("app", DATA)
 defaults = data["etc/config/zapret2_profiles"]
 if (re.search(rb"(?im)^\s*(list|option)\s+['\"]?devices[123]", defaults)
@@ -70,6 +86,24 @@ if (re.search(rb"(?im)^\s*(list|option)\s+['\"]?devices[123]", defaults)
 control = files("control", CONTROL)
 control["control"] += f"Installed-Size: {sum(map(len, data.values()))}\n".encode()
 ipk = archive({"debian-binary": b"2.0\n", "data.tar.gz": archive(data), "control.tar.gz": archive(control)})
-output = OUT / (PREFIX + "_all.ipk")
-output.write_bytes(ipk)
-print(f"{output.name}  {len(ipk)} bytes")
+assets = {PREFIX + "_all.ipk": ipk}
+if not args.ipk_only:
+    source = ["app/" + p for p in DATA] + ["control/" + p for p in CONTROL] + EXTRA
+    assets[PREFIX + "_source.tar.gz"] = archive({"zapret2-profiles/" + p: b for p, b in files("", source).items()})
+    bundle = {**assets, **files("", GUIDES)}
+    for guide in ("README.md", "README.ru.md", "docs/RELEASE.md"):
+        if (PREFIX + "_all.ipk").encode() not in bundle[guide]:
+            raise ValueError(f"Update {guide} for the new release")
+    bundle["SHA256SUMS"] = checksums(bundle)
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as package:
+        for p, b in bundle.items():
+            entry = zipfile.ZipInfo(p)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            package.writestr(entry, b)
+    assets[PREFIX + ".zip"] = output.getvalue()
+    assets["SHA256SUMS"] = checksums(assets)
+for path, content in assets.items():
+    (OUT / path).write_bytes(content)
+    print(f"{path}  {len(content)} bytes")
