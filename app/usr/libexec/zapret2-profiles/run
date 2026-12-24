@@ -1,0 +1,19 @@
+#!/bin/sh
+# shellcheck source=common.sh
+. /usr/libexec/zapret2-profiles/common.sh
+# shellcheck source=worker.sh
+. /usr/libexec/zapret2-profiles/worker.sh
+
+select_slot "$2" || exit 2
+load_profiles
+[ "$enabled" = 1 ] || exit 0
+spec=$(unique_profile "$slot") || exit 1
+[ "$spec" = "$3" ] || exit 1
+prepare "$spec"
+case "$1" in
+    engine)
+        [ -z "$(queue_pid "$queue")" ] || { echo "Queue $queue is already occupied" >&2; exit 1; }
+        engine_command run ;;
+    watch) watch ;;
+    *) exit 2 ;;
+esac

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Read-only rpcd entry point. No user arguments or external command options.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+# shellcheck source=common.sh
+. /usr/libexec/zapret2-profiles/common.sh
+# shellcheck source=worker.sh
+. /usr/libexec/zapret2-profiles/worker.sh
+
+snapshot
+if ! files_ready; then
+    core=missing
+elif main_ready; then
+    core=ready
+else
+    core=base
+fi
+echo "core $core"
+load_profiles
+echo "enabled $enabled"
+
+profile_state() {
+    local spec state count remote packets code stamp now
+    if [ "$enabled" != 1 ]; then
+        echo off; return
+    fi
+    spec=$(unique_profile "$slot")
+    code=$?
+    case $code in
+        3) echo off; return ;;
+        2) echo duplicate; return ;;
+        0) ;;
+        *) echo invalid; return ;;
+    esac
+    [ "$core" = ready ] || { echo base; return; }
+    [ -s "$STATE/$slot" ] || { echo waiting; return; }
+    read -r state count remote stamp < "$STATE/$slot"
+    if [ "$state" != active ]; then echo "$state"; return; fi
+    case "$stamp" in ''|*[!0-9]*) echo waiting; return ;; esac
+    read -r now _ < /proc/uptime || { echo waiting; return; }
+    [ "$stamp" -gt 0 ] && [ "$((${now%.*} - stamp))" -lt 90 ] || { echo stale; return; }
+    prepare "$spec"
+    if ! owner_ready || ! active; then echo waiting; return; fi
+    # Intentional splitting of the normalized, validated MAC list.
+    # shellcheck disable=SC2086
+    set -- $devices
+    echo "active $count $remote ${packets:-0} $#"
+}
+for id in $SLOTS; do
+    select_slot "$id" || exit 1
+    echo "$slot $(profile_state)"
+done
