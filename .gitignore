@@ -1,0 +1,15 @@
+/build/
+/dist/
+/node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+*.uci
+*.ipk
+*.zip
+*.tar
+*.tar.gz
+*.key
+*.pem
+.env
+.env.*
