@@ -36,11 +36,12 @@ DATA = [
 ]
 CONTROL = ["control", "conffiles", "postinst", "prerm", "postrm"]
 GUIDES = [
-    "LICENSE", "README.md", "README.ru.md", "PERFORMANCE.md", "docs/COMPATIBILITY.md",
-    "docs/DEVELOPMENT.md", "docs/RELEASE.md", "docs/images/active.png", "docs/images/setup.png",
+    "LICENSE", "README.md", "README.ru.md", "PERFORMANCE.md",
+    "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.ru.md", "docs/images/active.png", "docs/images/setup.png",
 ]
 EXTRA = GUIDES + [
     ".gitignore", ".gitattributes", ".github/workflows/build.yaml", "AGENTS.md",
+    "docs/DEVELOPMENT.md", "docs/RELEASE.md",
     "package.json", "package-lock.json",
     "tools/build.py", "tools/luci.py", "tools/screenshots.js", "tests/runtime.sh", "tests/luci.js",
     "tests/ui.js", "tests/openwrt.sh", "tests/release.py",
@@ -94,7 +95,7 @@ if not args.ipk_only:
     source = ["app/" + p for p in DATA] + ["control/" + p for p in CONTROL] + EXTRA
     assets[PREFIX + "_source.tar.gz"] = archive({"zapret2-profiles/" + p: b for p, b in files("", source).items()})
     bundle = {**assets, **files("", GUIDES)}
-    for guide in ("README.md", "README.ru.md", "docs/RELEASE.md"):
+    for guide in ("README.md", "README.ru.md"):
         if (PREFIX + "_all.ipk").encode() not in bundle[guide]:
             raise ValueError(f"Update {guide} for the new release")
     bundle["SHA256SUMS"] = checksums(bundle)

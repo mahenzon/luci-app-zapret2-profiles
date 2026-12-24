@@ -51,6 +51,10 @@ with zipfile.ZipFile(io.BytesIO(assets[bundle])) as archive:
     contents = {name: archive.read(name) for name in archive.namelist()}
     require(len(contents) == len(archive.namelist()), "Duplicate ZIP entries")
 verify(contents)
+for guide in ("README.md", "README.ru.md", "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.ru.md"):
+    require(contents.get(guide) == (ROOT / guide).read_bytes(), f"Missing or outdated guide: {guide}")
+require(not {"docs/RELEASE.md", "docs/DEVELOPMENT.md"}.intersection(contents),
+        "Keep maintainer instructions in the source archive")
 for name in (ipk, src):
     require(contents[name] == assets[name], f"ZIP contains a different {name}")
 for name, data in contents.items():

@@ -1,49 +1,70 @@
-# Compatibility · Совместимость
+# Setup and troubleshooting
 
-[English guide](../README.md) · [Инструкция на русском](../README.ru.md)
+[Installation](../README.md) · [По-русски](COMPATIBILITY.ru.md)
 
-## Tested combinations
+## Compatibility
 
-| OpenWrt and hardware | Zapret2 | Test results |
+Use OpenWrt with LuCI, `opkg`, `firewall4` and [remittor's Zapret2](https://github.com/remittor/zapret-openwrt). The original Zapret and firmware with only `apk` are unsupported.
+
+Profiles cover IPv4 TCP port 443 only. IPv6 and QUIC keep their existing handling. If two sites share an IP address, the first packets for the other site on the selected device can also enter the profile queue.
+
+In a pre-release test, a Samsung Tizen TV (2024) loaded the YouTube feed and thumbnails and started 4K playback. Results depend on the ISP and device.
+
+| Router | OpenWrt | nfqws2 |
 | --- | --- | --- |
-| 24.10.4, Cudy WR3000S v1, firewall4, opkg | remittor package 0.9.20260307-r1, nfqws2 0.9.20260307 | A Samsung Tizen TV (2024) opened the official YouTube home feed with titles and thumbnails and started 4K playback. |
-| 24.10.4, isolated ARM64 test system | nfqws2 0.9.20260307, same Lua files, simulated main queue and clients | Tested installation, service supervision, profile updates, nftables, rollback and removal. No live video in this test. |
-| 24.10.4, LuCI Bootstrap in a local test browser | Simulated responses from the router | Tested the packaged form and status display. Screenshots use example addresses and counters. |
-| Other 24.10 builds or CPU architectures | Same paths, queues and compatible engine | Unverified. Check every requirement below. The package itself contains no native binaries. |
-| Any release with different Zapret2 paths, marks or queue numbers | Other installations, including original Zapret | Outside this package's supported configuration. |
-| Firmware with only the APK package manager | Any | The supplied IPK requires opkg. |
+| Cudy WR3000S v1 | 24.10.4 | 0.9.20260307 |
 
-The TV and ARM64 tests used a pre-release build. The playback result applies to one connection and one TV. Automatic startup on that router after a full reboot, sustained throughput and peak load during playback remain unverified. Only the TV preset has a confirmed playback result. The other two presets passed engine syntax checks.
+## Troubleshooting
 
-## Before enabling profiles
+Open **Services → Zapret2 Profiles** and click **Refresh status**. [Fresh installations](images/setup.png) start with profiles off. If you reinstall, `opkg` may retain earlier settings.
 
-- Check for LuCI, `luci-base`, `rpcd-mod-file`, `rpcd-mod-luci`, `firewall4`, `flock`, nftables with NFQUEUE and connection accounting. The main Zapret2 service must already work. The app expects the [remittor layout](https://github.com/remittor/zapret-openwrt).
+| Symptom | What to check |
+| --- | --- |
+| Dependencies missing during installation | Go to **System → Software**, click **Update lists…** and retry the IPK installation. |
+| Titles load but thumbnails stay gray | Add `i.ytimg.com` to **Exact domains** if missing. Save, wait 30 seconds and scroll to new rows. |
+| The feed won't load | Check for both `www.youtube.com` and `youtube.com` in the first profile. Confirm you selected the right TV. |
+| No matching DHCP lease | Turn on the TV and check its MAC. Wi-Fi and Ethernet use different addresses. DHCP reservations work. A static IP set on the TV without a DHCP lease won't match. |
+| No IPv4 DNS answers | Check domain spelling and the router's DNS. At least one public IPv4 address is required. |
+| Active but the packet count stays flat | Reopen the app and click **Refresh status**. Check for IPv6, QUIC, different DNS answers on the TV or traffic offloading. |
+| Waiting for Zapret2 | Check the main service, queue 300 and the Zapret2 files. |
+| Check worker or queue conflict, Firewall update failed or Refresh overdue | Check the system log and queues 302–304. After fixing the cause, restart `zapret2-profiles` under **System → Startup**. |
+| Cannot read live status | Sign out of LuCI and sign back in. |
+
+### Router checks
+
+Run `/usr/libexec/zapret2-profiles/status` over SSH for a read-only summary. The line `core ready` confirms the required files, queue 300 owner and main rules. You still need to test playback.
+
+- Check for `luci-base`, `rpcd-mod-file`, `rpcd-mod-luci`, `flock`, nftables with NFQUEUE and connection accounting.
 - Under `/opt/zapret2/`, check for `nfq2/nfqws2`, `lua/zapret-lib.lua`, `lua/zapret-antidpi.lua` and `files/fake/tls_clienthello_www_google_com.bin`.
-- Check queue 300 and the IPv4 TCP 443 rules in both `postnat` and `prenat` in the `inet zapret2` table. The profile rules use packet mark `0x20000000` and connection mark `0x40000000`. Reserve queues 302, 303 and 304.
-- Use DHCPv4 leases in `/tmp/dhcp.leases` and the router's DNS resolver on `127.0.0.1`. A DHCP reservation works. A manually assigned address without a lease cannot match. A client using different DNS answers may miss the profile.
-- Only IPv4 TCP 443 is eligible. IPv6 and QUIC keep their existing handling. Traffic offloading can prevent matches. Another service on a shared destination IP may enter the same queue on the selected device.
+- The `inet zapret2` table needs IPv4 TCP 443 rules on queue 300 in both `postnat` and `prenat`. Profiles use queues 302, 303 and 304, packet mark `0x20000000` and connection mark `0x40000000`.
+- The router must record DHCPv4 leases in `/tmp/dhcp.leases` and answer DNS requests on `127.0.0.1`.
 
-After installation, run `/usr/libexec/zapret2-profiles/status` over SSH for a read-only summary or choose **Refresh status** in LuCI. The result `core ready` checks the engine files, queue owner and main rules. It cannot confirm every requirement above. Remove any device identifiers before sharing diagnostic output.
+## Other devices and domains
 
-## Что проверено
+For another TV with the same settings, add it to **Devices** in the first profile. Devices in one profile share an nfqws2 process. [Memory use](../PERFORMANCE.md)
 
-| OpenWrt и оборудование | Zapret2 | Результат |
-| --- | --- | --- |
-| 24.10.4, Cudy WR3000S v1, firewall4, opkg | Пакет remittor 0.9.20260307-r1, nfqws2 0.9.20260307 | На Samsung с Tizen (2024) в официальном приложении YouTube загрузились названия и обложки роликов, запустилось видео в 4K. |
-| 24.10.4, изолированный стенд ARM64 | nfqws2 0.9.20260307 и те же файлы Lua, тестовые клиенты и основная очередь | Проверили установку, работу служб, изменение профилей, правила nftables, откат и удаление. Видео на стенде не запускали. |
-| 24.10.4, LuCI Bootstrap в локальном браузере | Тестовые ответы роутера | Проверили форму и вывод статуса. Адреса и счётчики на снимках вымышленные. |
-| Другие сборки 24.10 или архитектуры процессора | Те же пути, очереди и совместимый движок | Не проверяли. В самом IPK нет исполняемых файлов, привязанных к архитектуре процессора. |
-| Любая версия с другими путями, метками или очередями | Другие варианты установки, в том числе первый Zapret | Пакет на такую конфигурацию не рассчитан. |
-| Прошивка, где есть только пакетный менеджер APK | Любая | Для установки IPK нужен opkg. |
+For a different strategy, open **Profile 2** or **Profile 3**. Check **Use this profile**, select devices and choose a **Strategy**. Add each hostname separately under **Exact domains**. Use ASCII or Punycode without `https://`, paths or wildcards. Click **Save & Apply**.
 
-На телевизоре и стенде ARM64 проверяли предварительную сборку. Видео запускали на одном телевизоре с одним подключением к сети. Автозапуск после полной перезагрузки этого роутера пока не проверяли. Скорость и пиковую нагрузку при длительном просмотре не измеряли. Для просмотра использовали первую стратегию. Для двух других проверили синтаксис команд движка.
+Each profile supports up to 16 devices and 8 domains. Each device can belong to one enabled profile. Uncheck **Use this profile** on any empty profiles.
 
-## Что проверить до включения
+## Verify a download
 
-- На роутере нужны LuCI, `luci-base`, `rpcd-mod-file`, `rpcd-mod-luci`, `firewall4`, `flock`, nftables с NFQUEUE и подсчётом пакетов в соединениях. Основная служба Zapret2 уже должна работать. Пакет рассчитан на [сборку remittor](https://github.com/remittor/zapret-openwrt).
-- В каталоге `/opt/zapret2/` должны быть `nfq2/nfqws2`, `lua/zapret-lib.lua`, `lua/zapret-antidpi.lua` и `files/fake/tls_clienthello_www_google_com.bin`.
-- В таблице `inet zapret2` проверьте цепочки `postnat` и `prenat`. В обеих нужны правила IPv4 для TCP-порта 443 с очередью 300. Профили используют метку пакета `0x20000000` и метку соединения `0x40000000`. Оставьте свободными очереди 302, 303 и 304.
-- Роутер должен записывать аренды DHCPv4 в `/tmp/dhcp.leases` и отвечать на DNS-запросы по адресу `127.0.0.1`. В DHCP можно закрепить адрес за устройством. Если задать адрес на самом устройстве без аренды, профиль его пропустит. Если клиент получает от DNS другие адреса, правила могут не сработать.
-- Профили обрабатывают только IPv4 на TCP-порту 443. Для IPv6 и QUIC остаются прежние правила. Аппаратное или программное ускорение трафика может помешать обработке. Если несколько сайтов делят один IP-адрес, трафик выбранного устройства к другому сайту тоже может попасть в очередь профиля.
+Compare the installer’s SHA-256 with its entry in `SHA256SUMS` from the same release. If you downloaded `luci-app-zapret2-profiles_1.0.0.zip`, extract it into an empty folder. In that folder, run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS.
 
-После установки нажмите **Refresh status** в LuCI или выполните по SSH команду `/usr/libexec/zapret2-profiles/status`. Она только читает данные. Статус `core ready` означает, что приложение нашло нужные файлы и основные правила, а очередь занял нужный процесс. Остальные условия проверьте отдельно. Перед публикацией вывода команды уберите из него адреса устройств.
+## Backup
+
+Settings live in `/etc/config/zapret2_profiles`. Before flashing firmware, run this command on your computer. Replace `ROUTER` with the router's address. Keep the backup private because it contains MAC addresses and domains.
+
+```sh
+ssh root@ROUTER 'uci export zapret2_profiles' > my-profiles.uci
+```
+
+After a clean installation of Zapret2 and the IPK, review your backup. The following command replaces the profile settings and leaves profiles off. Check the device list in LuCI before enabling them again.
+
+```sh
+ssh root@ROUTER 'uci import zapret2_profiles && uci set zapret2_profiles.main.enabled=0 && uci commit zapret2_profiles && /etc/init.d/zapret2-profiles reload' < my-profiles.uci
+```
+
+## Uninstall
+
+Uncheck **Enable profiles** and click **Save & Apply**. Under **System → Software → Installed**, remove `luci-app-zapret2-profiles`. The main Zapret2 installation stays in place. A modified configuration file may remain.

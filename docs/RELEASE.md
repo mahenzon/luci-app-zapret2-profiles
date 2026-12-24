@@ -1,25 +1,15 @@
-# Zapret2 Profiles 1.0.0
+# Release checklist
 
-Choose a separate IPv4 HTTPS strategy for a TV or another DHCP client in LuCI. Three profiles share the existing Zapret2 installation. Each supports up to 16 devices and eight exact hostnames. A fresh installation starts with profiles off and no devices selected.
+1. Match the version in `control/control` and both READMEs. Wait for **Build and test** to pass on `master`.
+2. Push a new tag for that commit, for example `v1.0.0` for `1.0.0`. Only a new tag creates a draft. Moving a tag or running the workflow manually only builds and tests.
+3. Open the draft from the job summary. Check the IPK, ZIP, source archive and `SHA256SUMS`. The draft starts with one line of guide links and requirements. Add the Russian notes first, then English, and publish manually.
 
-**Download** `luci-app-zapret2-profiles_1.0.0.zip` for the installer, guides in English and Russian, screenshots, source, MIT license and checksums. For just the installer, use `luci-app-zapret2-profiles_1.0.0_all.ipk`. Verify downloads against `SHA256SUMS`.
+A retry of the original tag job can add missing files. It leaves the description, existing files and published releases alone. Use a new version for the next public release.
 
-**Requirements** include opkg, firewall4 and an existing compatible Zapret2 installation using queue 300. The TV preset was tested with OpenWrt 24.10.4 on Cudy WR3000S v1 and nfqws2 0.9.20260307. Check the compatibility table in the guide before enabling profiles.
+## Как подготовить выпуск
 
-1. Upload the IPK in **System → Software → Upload Package**.
-2. Open **Services → Zapret2 Profiles**. Select the TV in **Profile 1 → Devices**. Keep the preset domains and strategy.
-3. Turn on **Enable profiles** and click **Save & Apply**. Wait about 30 seconds, reopen YouTube, scroll to a new row and play a video.
+1. Сверьте версию в `control/control` и обеих версиях инструкции. Дождитесь, пока пройдут проверки в `master`.
+2. Поставьте на проверенный коммит новый тег и отправьте его на GitHub. Для версии `1.0.0` нужен тег `v1.0.0`. Перенос тега и ручной запуск сборки не создают черновик.
+3. Откройте черновик по ссылке в GitHub Actions. Проверьте IPK, ZIP, архив исходников и `SHA256SUMS`. В черновике уже есть строка со ссылками на инструкции и требованиями. Добавьте описание сначала на русском, затем на английском. Опубликуйте выпуск вручную.
 
-The official YouTube app on a Samsung Tizen TV (2024) loaded the feed, thumbnails and a 4K video. If titles load without thumbnails, check that **Exact domains** includes `i.ytimg.com`. IPv6 and QUIC are outside the profile.
-
-## Установка
-
-В архиве `luci-app-zapret2-profiles_1.0.0.zip` есть установщик, инструкции на двух языках, снимки экрана, исходный код, лицензия MIT и контрольные суммы. Если нужен только установщик, скачайте `luci-app-zapret2-profiles_1.0.0_all.ipk`. Сверьте контрольные суммы скачанных файлов со значениями в `SHA256SUMS`.
-
-Нужны opkg, firewall4 и работающий Zapret2 с очередью 300. Настройки для телевизора проверили на Cudy WR3000S v1 с OpenWrt 24.10.4 и nfqws2 0.9.20260307. Перед установкой проверьте по таблице совместимости в инструкции, подходит ли пакет для вашего роутера.
-
-1. Загрузите IPK через **System → Software → Upload Package**.
-2. Откройте **Services → Zapret2 Profiles** и выберите телевизор в **Profile 1 → Devices**. Оставьте исходные домены и стратегию.
-3. Включите **Enable profiles** и нажмите **Save & Apply**. Подождите около 30 секунд, заново откройте YouTube, прокрутите ленту до новых роликов и запустите видео.
-
-На телевизоре Samsung с Tizen (2024) официальное приложение YouTube загрузило ленту и обложки. Видео запустилось в 4K. Если видны названия роликов, а обложки не загружаются, проверьте, есть ли `i.ytimg.com` в списке **Exact domains**. Профиль не обрабатывает IPv6 и QUIC.
+Если загрузка прервалась, повторно запустите задание для исходного тега. GitHub Actions добавит недостающие файлы. Описание, загруженные файлы и опубликованные выпуски останутся без изменений. Для следующего выпуска выберите новую версию.

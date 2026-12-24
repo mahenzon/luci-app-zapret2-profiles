@@ -1,10 +1,8 @@
-# Building and verifying a release
+# Build and test
 
-[English guide](../README.md) · [Инструкция на русском](../README.ru.md) · [Compatibility](COMPATIBILITY.md)
+[Release checklist](RELEASE.md) · [Сборка и тесты](#сборка-и-тесты)
 
-## Local build
-
-Run these commands from the repository root or from the `zapret2-profiles` directory in the extracted source tarball. Packaging uses only Python 3.10+ and its standard library. The committed screenshots are inputs. No browser, router, compiler, root access or network connection is needed to build the installer.
+Run from the repository root or the extracted source directory. Use Python 3.10+ and an empty output directory. Packaging works offline.
 
 ```sh
 sh tests/runtime.sh
@@ -12,62 +10,39 @@ python3 tools/build.py
 python3 tests/release.py
 ```
 
-By default, the builder writes four assets under `dist/`. Use a fresh directory for each release. An optional output path works with both Python commands. For just the IPK, run `python3 tools/build.py --ipk-only`.
+The builder writes the IPK, source archive, ZIP and `SHA256SUMS` to `dist/`. For the installer alone, run `python3 tools/build.py --ipk-only`. The release test checks both manifests, links, defaults and permissions, then rebuilds all four files from the shipped source. Keep the file lists in `tools/build.py` current.
 
-| Output | Use |
-| --- | --- |
-| `*_all.ipk` | Install with opkg on a compatible router. |
-| `*_source.tar.gz` | Extract to rebuild the complete release, including these tests and the CI workflow. |
-| `*.zip` | Share as a single file with the installer, guides, screenshots, source, MIT license and an internal checksum manifest. |
-| `SHA256SUMS` | Verify the three downloadable assets. The manifest inside the ZIP covers the extracted files. |
+## Profile rules
 
-Only allowlisted files go into the [OpenWrt IPK](https://github.com/openwrt/openwrt/blob/openwrt-24.10/scripts/ipkg-build) and source archive. The build rejects symlinks, enabled default settings and configured clients. The release test checks checksums, links inside the ZIP, executable modes and the default profile. It builds again from the shipped source and compares all four files byte for byte on the same toolchain. Different compression libraries can produce different bytes. Use the manifest from the same build.
+The watcher refreshes DHCPv4 leases and destination addresses about every 30 seconds. Set entries expire after 90 seconds. Rules match the first 20 outbound and 10 reply packets of each selected IPv4 TCP 443 connection. The engine checks the exact TLS hostname. Recheck leases and queue ownership after DNS resolution, and remove only the affected profile's rules and sets.
 
 ## Form tests and screenshots
 
-Use Node.js 24 and npm on the development computer. The lockfile pins test dependencies. The fixture script downloads the [OpenWrt 24.10.4 ARM64 root filesystem](https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8/), checks its SHA-256 and copies only five JavaScript modules and the Bootstrap stylesheet into `build/luci/`. For a cached download, pass the archive path to `python3 tools/luci.py`.
+Use Node.js 24, npm and actionlint. The setup script verifies an [OpenWrt 24.10.4 ARM64 image](https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8/) and extracts LuCI modules and the Bootstrap stylesheet into `build/luci/`. Pass a local archive path to `tools/luci.py` to reuse a download.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 python3 tools/luci.py
 npm test
+actionlint .github/workflows/build.yaml
 ```
 
-The runtime test uses synthetic leases, DNS and nftables output. The form test runs the packaged view with the real LuCI widgets in jsdom and simulated RPC, UCI and status responses. Neither test contacts a router. The form test checks input validation, duplicate devices, saving settings and live counters.
-
-To regenerate the two PNGs, run `npm run screenshots` with Google Chrome installed or set `CHROME_BIN` to a Chromium executable. Playwright starts an isolated browser context with network requests blocked. It uses the same view and fixtures as the form tests. Review the images before committing them. Never substitute a live router screenshot with identifiable addresses.
-
-## GitHub Actions and release checklist
-
-The **Build and test** workflow runs on pushes, pull requests and manual dispatch. Its read-only build job checks shell and JavaScript syntax, runs both fixtures, verifies the package and uploads all four files as one workflow artifact.
-
-Only a push that creates a matching version tag starts the draft job after the build succeeds. This job has `contents: write`. It downloads the artifact from that run, verifies the checksums and tag commit, and creates a GitHub Release **draft** with the [bilingual notes](RELEASE.md) from the ZIP and all four files. A maintainer publishes the release manually. The workflow never installs the IPK on a router.
-
-1. Check that the [MIT license](../LICENSE) is present in the source archive and offline ZIP. Keep the license with the installer when sharing it separately. Check the tracked files, author details, guides, defaults and screenshots for private data. Keep personal backups, logs, engine files and router-specific scripts outside this repository.
-2. Check `control/control` and both guides. The first release uses tag `v1.0.0` for package `1.0.0`. Use a new version and tag for subsequent public releases. Keep published artifacts immutable.
-3. Wait for the intended commit on `master` to pass CI. When ready to prepare the draft, tag that commit and push the new tag. Wait for the tag run to finish.
-4. Open **Releases** or follow the review link in the job summary. Read the draft, check the tag and download the four attached files into an empty directory. Keep the ZIP intact. Run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Choose **Publish release** only when ready.
-
-If an upload fails, rerun the original tag job. A retry preserves edited notes and fills in missing files. It stops on a conflicting asset and leaves published releases untouched. Starting a new manual workflow run only builds and tests.
-
-### Как проверить черновик выпуска
-
-1. Проверьте версию в `control/control`, обе инструкции и [текст выпуска](RELEASE.md). Для пакета `1.0.0` нужен тег `v1.0.0`.
-2. Дождитесь, пока пройдут проверки нужного коммита в `master`. Поставьте тег на этот коммит и отправьте тег на GitHub. После успешной сборки GitHub Actions создаст черновик с описанием на двух языках и четырьмя файлами.
-3. Откройте **Releases** и проверьте тег и текст черновика. Скачайте все четыре файла в пустую папку. ZIP распаковывать не нужно. Сверьте контрольные суммы командой `sha256sum -c SHA256SUMS` в Linux или `shasum -a 256 -c SHA256SUMS` в macOS. Когда будете готовы, нажмите **Publish release**.
-
-Если загрузка прервалась, повторите задание для исходного тега. Оно сохранит ваши правки и добавит недостающие файлы. При конфликте файлов задание остановится. Опубликованные выпуски останутся без изменений. Кнопка **Run workflow** запускает только сборку и проверки.
+Run `npm run screenshots` with Chrome or set `CHROME_BIN` to a Chromium executable. The screenshots use simulated devices and counters. Keep real device details out of the repository.
 
 ## Optional isolated integration lab
 
-**Never run `tests/openwrt.sh` on a router or development host.** It changes system services, firewall rules and configuration. It is excluded from automatic CI. Use only a disposable offline OpenWrt ARM64 container with isolated process and network namespaces and a clean firewall.
+**Run `tests/openwrt.sh` only in a disposable, offline OpenWrt ARM64 container.** It changes services and firewall rules. Isolate the process and network namespaces and start with an empty firewall.
 
-This lab needs the IPK in `/packages`, a private tar archive of the reference engine and its Lua and sample files at `/engine.tar` relative to `/opt/zapret2`, and the required shared libraries at `/libs.tar` relative to `/usr/lib`. Set `Z2P_DISPOSABLE_LAB=yes` inside that container only. Optionally mount an earlier IPK with the two original frontend domains at `/fixtures/previous.ipk` for the upgrade case. Private dependencies are excluded from the release.
+Mount the IPK in `/packages`, the engine, Lua and sample files in `/engine.tar` relative to `/opt/zapret2`, and the required libraries in `/libs.tar` relative to `/usr/lib`. Set `Z2P_DISPOSABLE_LAB=yes` inside the container only. For the upgrade test, mount an earlier two-domain package at `/fixtures/previous.ipk`. CI skips this lab.
 
-The fixture simulates DNS responses, DHCP leases and a main queue. It exercises opkg, procd, UCI changes, real nfqws2 workers, nftables, rollback and removal. See [the compatibility table](COMPATIBILITY.md) for what has been tested on hardware.
+## Сборка и тесты
 
-## Design references
+В корне проекта выполните команды из первого блока. Нужен Python 3.10 или новее. Сборка работает без сети. В `dist/` появятся IPK, архив исходников, ZIP и `SHA256SUMS`. Чтобы собрать только установщик, выполните `python3 tools/build.py --ipk-only`.
 
-[Zaprett](https://github.com/RomanKern89/zaprett-openwrt/blob/main/docs/GUIDE.en.md) offers device filtering. [damocjwj/openwrt-zapret2](https://github.com/damocjwj/openwrt-zapret2) manages its own UCI rules and engine. [quer3q/zapret2-openwrt](https://github.com/quer3q/zapret2-openwrt) edits the main engine configuration. This add-on ships no code from those three projects.
+Установите Node.js 24 и npm для тестов LuCI и `actionlint` для проверки файла сборки. Команды из второго блока извлекают модули LuCI и стили Bootstrap из образа OpenWrt 24.10.4 для ARM64 и запускают тесты. Снимки экрана можно обновить командой `npm run screenshots` в Chrome или Chromium. Используйте вымышленные адреса устройств.
 
-A steady refresh of a single TV profile in the OpenWrt 24.10.4 lab used two nftables read commands, down from ten in the first test build. The runtime fixture checks this command count. It does not measure CPU time.
+При изменении правил учитывайте, что скрипт обновляет адреса примерно каждые 30 секунд. Записи в наборах nftables действуют 90 секунд. В очередь попадают первые 20 исходящих и 10 ответных пакетов выбранного соединения IPv4 на TCP-порту 443. Движок проверяет точное имя хоста в TLS. После ответа DNS повторно проверьте аренды DHCP и владельца очереди. При остановке удаляйте только правила и наборы своего профиля.
+
+**Не запускайте `tests/openwrt.sh` на роутере или рабочем компьютере.** Скрипт меняет настройки служб и межсетевого экрана. Для него нужен [отдельный контейнер без доступа к сети](#optional-isolated-integration-lab).
+
+[Как подготовить выпуск](RELEASE.md#как-подготовить-выпуск)

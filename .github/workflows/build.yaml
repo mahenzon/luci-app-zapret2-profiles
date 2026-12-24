@@ -89,7 +89,6 @@ jobs:
           script: |
             const fs = require('node:fs');
             const { createHash } = require('node:crypto');
-            const { execFileSync } = require('node:child_process');
             const version = process.env.VERSION;
             const tag = 'v' + version;
             if (context.ref !== 'refs/tags/' + tag)
@@ -105,26 +104,30 @@ jobs:
             const manifest = files.slice(0, 3).map(f => f.hash + '  ' + f.name + '\n').join('');
             if (manifest !== files[3].data.toString())
               throw new Error('Downloaded assets failed checksum verification');
-            const body = execFileSync('unzip', ['-p', 'dist/' + prefix + '.zip', 'docs/RELEASE.md'],
-              { encoding: 'utf8' }).trim();
-            if (!body.includes(names[0])) throw new Error('Missing or outdated release notes');
 
             const repo = context.repo;
             const api = github.rest.repos;
             const { data: commit } = await api.getCommit({ ...repo, ref: context.ref });
             if (commit.sha !== context.sha) throw new Error('Tag moved after the build');
 
-            // Listing releases also finds drafts. Preserve notes edited during review.
+            // Seed new drafts only. Never replace a maintainer's release notes.
             const releases = await github.paginate(api.listReleases, { ...repo, per_page: 100 });
+            const title = 'Zapret2 Profiles ' + tag;
             let release = releases.find(r => r.tag_name === tag);
             if (release && !release.draft) {
               core.notice('Already published. Leaving this release unchanged.');
               return;
             }
             if (!release) {
+              // An edited draft can lose its tag. Avoid creating a second copy.
+              const existing = releases.find(r => r.draft && r.name === title &&
+                (!r.tag_name || r.tag_name.startsWith('untagged-')));
+              if (existing) throw new Error('Review the existing untagged draft: ' + existing.html_url);
+              const base = `${context.serverUrl}/${repo.owner}/${repo.repo}/blob/${tag}`;
+              const body = `[Инструкция](${base}/README.ru.md) · [English guide](${base}/README.md) · opkg · DHCPv4 · IPv4 TCP/443`;
               ({ data: release } = await api.createRelease({
                 ...repo, tag_name: tag, target_commitish: context.sha,
-                name: 'Zapret2 Profiles ' + tag, body, draft: true
+                name: title, body, draft: true, generate_release_notes: false
               }));
             }
             if (!release.draft) throw new Error('Expected an unpublished draft');
