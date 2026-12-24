@@ -1,0 +1,141 @@
+#!/bin/sh
+# Shared by the service and its read-only LuCI status command.
+BIN=/opt/zapret2/nfq2/nfqws2
+SAMPLE=/opt/zapret2/files/fake/tls_clienthello_www_google_com.bin
+QUEUES=/proc/net/netfilter/nfnetlink_queue
+LEASES=/tmp/dhcp.leases
+STATE=/var/run/zapret2-profiles
+SLOTS="1 2 3"
+
+# Absolute UCI paths read committed settings without pending CLI edits.
+setting() { uci -q get "/etc/config/zapret2_profiles.$1"; }
+files_ready() {
+    [ -x "$BIN" ] && [ -r "$SAMPLE" ] && [ -r /opt/zapret2/lua/zapret-lib.lua ] &&
+        [ -r /opt/zapret2/lua/zapret-antidpi.lua ] && command -v flock >/dev/null
+}
+queue_pid() {
+    awk -v q="$1" '$1==q && $2~/^[0-9]+$/ {print $2; exit}' "$QUEUES" 2>/dev/null
+}
+engine_pid() {
+    local pid
+    pid=$(queue_pid "$1")
+    [ -n "$pid" ] && [ "$(readlink "/proc/$pid/exe")" = "$BIN" ] || return 1
+    printf '%s\n' "$pid"
+}
+# Read the table once, omitting the potentially large upstream set contents.
+# Only validated metadata leaves awk. Rule handles never come from UCI.
+snapshot() {
+    fw=$(nft -at list table inet zapret2 2>/dev/null | awk '
+        function https(i, x) {
+            if ($i!="{") return $i=="443"
+            for (++i;i<=NF && $i!="}";i++) {
+                x=$i; sub(/,$/,"",x)
+                if (x=="443") return 1
+            }
+            return 0
+        }
+        $1=="chain" { chain=$2; setname=""; next }
+        $1=="set" { setname=$2; chain=""; next }
+        $1=="}" { chain=setname=""; next }
+        setname~/^z2p[123]_(src|dst)4$/ && $1=="comment" && $2=="\""substr(setname,1,4)"\"" {
+            printf " %s",setname
+        }
+        chain!="postnat" && chain!="prenat" { next }
+        {
+            out=chain=="postnat"; port=(out?"dport":"sport")
+            for(i=1;i<=NF;i++) {
+                if ($i=="ipv4" && $(i+1)=="tcp" && $(i+2)==port && https(i+3) &&
+                    $0~/ queue (flags bypass )?to 300( |$)/) base[chain]=1
+            }
+            if (NF<5 || $(NF-1)!="handle" || $NF!~/^[0-9]+$/ || $(NF-4)!="comment") next
+            label=$(NF-3)
+            if (label!~/^"z2p[123]_(out|in)"$/) next
+            tag=substr(label,2,4); key=tag (out?"_out":"_in")
+            if (label!="\""key"\"" || !index($0,"ct original ip saddr @"tag"_src4 ct original ip daddr @"tag"_dst4 ") ||
+                !index($0,"tcp "port" 443 ") || !index($0,"queue flags bypass to " (301+substr(tag,4,1)) " ")) next
+            packets=0
+            for(i=2;i<NF;i++)
+                if ($(i-1)=="counter" && $i=="packets" && $(i+1)~/^[0-9]+$/) packets=$(i+1)
+            printf " %s:%s:%s",key,$NF,packets
+        }
+        END {
+            if (base["postnat"] && base["prenat"]) printf " main"
+            print " "
+        }')
+}
+main_ready() {
+    case "$fw" in *" main "*) engine_pid 300 >/dev/null ;; *) return 1 ;; esac
+}
+# Serialize only normalized, bounded fields. Never interpret UCI as shell or Lua.
+profile() {
+    local slot strategy devices hosts
+    slot=$1
+    strategy=$(setting "rules.strategy$slot") || return 1
+    case "$strategy" in tv|split|disorder) ;; *) return 1 ;; esac
+    devices=$(setting "rules.devices$slot" | awk '
+        { for(i=1;i<=NF;i++) {
+            v=tolower($i)
+            if (split(v,a,":")!=6 || a[1]!~/^[0-9a-f][02468ace]$/ || v=="00:00:00:00:00:00") exit 1
+            for (j=1;j<=6;j++) if (a[j]!~/^[0-9a-f][0-9a-f]$/) exit 1
+            if (!seen[v]++) { if (++n>16) exit 1; printf "%s%s",sep,v; sep=" " }
+        }}
+        END {if(!n) exit 1}') || return 1
+    hosts=$(setting "rules.domains$slot" | awk '
+        { for(i=1;i<=NF;i++) {
+            v=tolower($i)
+            k=split(v,a,".")
+            if (k<2 || length(v)>253 || a[k]!~/[a-z]/) exit 1
+            for(j=1;j<=k;j++)
+                if (length(a[j])>63 || a[j]!~/^[a-z0-9-]+$/ || a[j]~/^-|-$/) exit 1
+            if (!seen[v]++) { if (++n>8) exit 1; printf "%s%s",sep,v; sep=" " }
+        }}
+        END {if(!n) exit 1}') || return 1
+    printf '%s|%s|%s\n' "$strategy" "$devices" "$hosts"
+}
+
+# Compile each enabled slot once per invocation, even when comparing all pairs.
+read_slot() {
+    [ "$(setting "rules.enabled$1")" = 1 ] || { echo off; return; }
+    profile "$1" || echo invalid
+}
+load_profiles() {
+    enabled=$(setting main.enabled)
+    [ "$enabled" = 1 ] || return 0
+    profile1=$(read_slot 1)
+    profile2=$(read_slot 2)
+    profile3=$(read_slot 3)
+}
+cached_profile() {
+    case "$1" in
+        1) printf '%s\n' "$profile1" ;;
+        2) printf '%s\n' "$profile2" ;;
+        3) printf '%s\n' "$profile3" ;;
+        *) return 1 ;;
+    esac
+}
+
+# Reject all conflicting slots instead of silently choosing a strategy by rule order.
+unique_profile() {
+    local spec devices other mac rest
+    spec=$(cached_profile "$1") || return 1
+    case "$spec" in off) return 3 ;; invalid|'') return 1 ;; esac
+    rest=${spec#*|}; devices=${rest%|*}
+    for other in $SLOTS; do
+        [ "$other" != "$1" ] || continue
+        rest=$(cached_profile "$other") || continue
+        case "$rest" in off|invalid) continue ;; esac
+        rest=${rest#*|}
+        for mac in $devices; do
+            case " ${rest%|*} " in *" $mac "*) return 2 ;; esac
+        done
+    done
+    printf '%s\n' "$spec"
+}
+
+select_slot() {
+    case "$1" in 1|2|3) slot=$1 ;; *) return 1 ;; esac
+    queue=$((301+slot))
+    src=z2p${slot}_src4
+    dst=z2p${slot}_dst4
+    tag=z2p${slot}
+}

@@ -1,0 +1,18 @@
+config settings 'main'
+	option enabled '0'
+
+config profiles 'rules'
+	option enabled1 '1'
+	option name1 'YouTube TV'
+	option strategy1 'tv'
+	list domains1 'www.youtube.com'
+	list domains1 'youtube.com'
+	list domains1 'i.ytimg.com'
+
+	option enabled2 '0'
+	option name2 'Profile 2'
+	option strategy2 'split'
+
+	option enabled3 '0'
+	option name3 'Profile 3'
+	option strategy3 'split'
