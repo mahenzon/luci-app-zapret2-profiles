@@ -25,7 +25,13 @@ jobs:
           package-manager-cache: false
       - name: Check shell code and LuCI syntax
         run: |
-          shellcheck -x -s sh -e SC3043,SC2329 -P app/usr/libexec/zapret2-profiles \
+          # Ubuntu 24.04 ships ShellCheck 0.9, which misreports our compound guards.
+          archive="$RUNNER_TEMP/shellcheck.tar.xz"
+          curl -fsSL --retry 3 -o "$archive" \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $archive" | sha256sum -c -
+          tar -xJf "$archive" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck
+          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" -x -s sh -e SC3043,SC2329 -P app/usr/libexec/zapret2-profiles \
             app/etc/init.d/zapret2-profiles app/usr/libexec/zapret2-profiles/{run,status} \
             control/{prerm,postinst,postrm} tests/{runtime,openwrt}.sh
           node --check app/www/luci-static/resources/view/zapret2-profiles.js
