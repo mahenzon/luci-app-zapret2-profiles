@@ -27,22 +27,24 @@ DATA = [
     "etc/config/zapret2_profiles",
     "etc/init.d/zapret2-profiles",
     "usr/libexec/zapret2-profiles/common.sh",
+    "usr/libexec/zapret2-profiles/strategy.awk",
     "usr/libexec/zapret2-profiles/worker.sh",
     "usr/libexec/zapret2-profiles/run",
     "usr/libexec/zapret2-profiles/status",
     f"usr/share/luci/menu.d/{NAME}.json",
     f"usr/share/rpcd/acl.d/{NAME}.json",
     "www/luci-static/resources/view/zapret2-profiles.js",
+    "www/luci-static/resources/z2profiles/strategy.js",
 ]
 CONTROL = ["control", "conffiles", "postinst", "prerm", "postrm"]
 READMES = ("README.md", "README.en.md")
 GUIDES = [
-    "LICENSE", *READMES, "PERFORMANCE.md",
-    "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.ru.md", "docs/images/active.png", "docs/images/setup.png",
+    "LICENSE", *READMES, "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.en.md",
+    "docs/images/active.png", "docs/images/setup.png", "docs/images/editor.png",
 ]
 EXTRA = GUIDES + [
     ".gitignore", ".gitattributes", ".github/workflows/build.yaml", "AGENTS.md",
-    "docs/DEVELOPMENT.md", "docs/RELEASE.md",
+    "docs/DEVELOPMENT.md", "docs/DEVELOPMENT.en.md", "docs/RELEASE.md", "docs/RELEASE.en.md",
     "package.json", "package-lock.json",
     "tools/build.py", "tools/luci.py", "tools/screenshots.js", "tests/runtime.sh", "tests/luci.js",
     "tests/ui.js", "tests/openwrt.sh", "tests/release.py",
@@ -84,7 +86,7 @@ def checksums(items):
 
 data = files("app", DATA)
 defaults = data["etc/config/zapret2_profiles"]
-if (re.search(rb"(?im)^\s*(list|option)\s+['\"]?devices[123]", defaults)
+if (re.search(rb"(?im)^\s*(list|option)\s+['\"]?((devices|custom|base|preset)[123]|presets)", defaults)
         or re.search(rb"(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", defaults)
         or not re.search(rb"(?m)^\s*option enabled '0'\s*$", defaults)):
     raise ValueError("Refusing to distribute a populated or enabled router configuration")

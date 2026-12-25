@@ -11,7 +11,7 @@ Preserve staged and unstaged work. Only commit, tag, push, publish or access a l
 ## Checks
 
 - Runtime and packaging — `sh tests/runtime.sh && python3 tools/build.py && python3 tests/release.py`
-- LuCI — `npm test` after [test setup](docs/DEVELOPMENT.md#form-tests-and-screenshots)
+- LuCI — `npm test` after [test setup](docs/DEVELOPMENT.en.md#form-tests-and-screenshots)
 - Workflow — `actionlint .github/workflows/build.yaml`
 
-Run `tests/openwrt.sh` **only in the [disposable offline lab](docs/DEVELOPMENT.md#optional-isolated-integration-lab)**. It changes services and firewall rules.
+Run `tests/openwrt.sh` **only in the [disposable offline lab](docs/DEVELOPMENT.en.md#optional-isolated-integration-lab)**. It changes services and firewall rules.

@@ -4,6 +4,7 @@
 'require uci';
 'require fs';
 'require rpc';
+'require z2profiles.strategy as strategy';
 
 const config = 'zapret2_profiles';
 const slots = [1, 2, 3];
@@ -30,7 +31,8 @@ function status() {
 
 function live(info) {
 	const labels = {
-		off: _('Off'), waiting: _('Waiting for service'), invalid: _('Check devices and domains'),
+		off: _('Off'), waiting: _('Waiting for service'), invalid: _('Check devices, domains and strategy'),
+		auto_missing: _('Circular needs zapret-auto.lua'),
 		duplicate: _('Device in two profiles'),
 		base: _('Waiting for Zapret2'), queue: _('Check worker or queue conflict'),
 		dns: _('No IPv4 DNS answers'), lease: _('No matching DHCP lease'),
@@ -137,6 +139,7 @@ return view.extend({
 		}
 
 		const m = new form.Map(config);
+		const strategies = strategy.attach(m);
 		const main = m.section(form.NamedSection, 'main', 'settings', _('Device profiles'));
 		const enabled = main.option(form.Flag, 'enabled', _('Enable profiles'),
 			_('Applies to the selected devices on IPv4 TCP port 443. Other devices keep using the main configuration.'));
@@ -158,20 +161,22 @@ return view.extend({
 			for (const [key, label] of choices)
 				o.value(key, label);
 			o = field(form.DynamicList, 'domains', _('Exact domains'),
-				_('Enter up to 8 hostnames without a scheme, wildcard or path. The router resolves their IPv4 addresses. Other sites on a shared address can also enter this queue.'));
+				_('Enter up to 8 exact hostnames. Sites sharing an IPv4 address can also enter this queue. For YouTube, use www.youtube.com and youtube.com for the feed and i.ytimg.com for thumbnails.'));
 			o.placeholder = 'www.example.org';
 			o.validate = (id, value) => !value || validHost(value) || _('Enter one exact hostname.');
-			o = field(form.ListValue, 'strategy', _('Strategy'),
-				_('For YouTube TV, include www.youtube.com and youtube.com for the feed and i.ytimg.com for thumbnails.'));
-			o.value('tv', _('YouTube TV · fake + multisplit'));
-			o.value('split', _('Multisplit only'));
-			o.value('disorder', _('Multidisorder only'));
-			o.rmempty = false;
+			o = field(form.ListValue, 'strategy', _('Strategy'));
+			strategies.field(o, i);
 		}
 		const parse = m.parse.bind(m);
 		m.parse = async function() {
 			checkProfiles(main, rules);
-			return parse();
+			const on = main.formvalue('main', 'enabled') === '1';
+			const selected = i => rules.formvalue('rules', 'enabled' + i) === '1';
+			const turningOff = !on && uci.get(config, 'main', 'enabled') === '1';
+			strategies.validate(i => on && selected(i),
+				i => turningOff || (!selected(i) && uci.get(config, 'rules', 'enabled' + i) === '1'));
+			await parse();
+			strategies.write();
 		};
 		return m.render().then(node => E('div', {}, [
 			E('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap' }, [

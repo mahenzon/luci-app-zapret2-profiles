@@ -7,6 +7,7 @@ exports.scripts = function (dir) {
 	for (const name of ['luci', 'cbi', 'validation', 'ui', 'form'])
 		scripts[name] = readFileSync(join(dir, name + '.js'), 'utf8');
 	scripts.view = readFileSync(join(__dirname, '../app/www/luci-static/resources/view/zapret2-profiles.js'), 'utf8');
+	scripts.strategy = readFileSync(join(__dirname, '../app/www/luci-static/resources/z2profiles/strategy.js'), 'utf8');
 	return scripts;
 };
 
@@ -45,7 +46,7 @@ exports.mount = async function ({ scripts, scene, w = window }) {
 	function load(src) {
 		return w.Function(...Object.keys(deps), src).apply(w, Object.values(deps));
 	}
-	for (const name of ['validation', 'ui', 'form']) {
+	for (const name of ['validation', 'ui', 'form', 'strategy']) {
 		const Module = load(lib(name));
 		L[name] = deps[name] = new Module();
 	}

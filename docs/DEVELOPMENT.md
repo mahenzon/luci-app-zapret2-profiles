@@ -1,8 +1,8 @@
-# Build and test
+# Сборка и тесты
 
-[Release checklist](RELEASE.md) · [Сборка и тесты](#сборка-и-тесты)
+[English](DEVELOPMENT.en.md) · [Подготовка выпуска](RELEASE.md)
 
-Run from the repository root or the extracted source directory. Use Python 3.10+ and an empty output directory. Packaging works offline.
+Нужен Python 3.10 или новее. Сборка работает без сети. Запускайте команды из корня проекта или распакованных исходников. Папка `dist/` должна быть пустой.
 
 ```sh
 sh tests/runtime.sh
@@ -10,15 +10,11 @@ python3 tools/build.py
 python3 tests/release.py
 ```
 
-The builder writes the IPK, source archive, ZIP and `SHA256SUMS` to `dist/`. For the installer alone, run `python3 tools/build.py --ipk-only`. The release test checks both manifests, links, defaults and permissions, then rebuilds all four files from the shipped source. Keep the file lists in `tools/build.py` current.
+В `dist/` появятся IPK, архив исходников, ZIP и `SHA256SUMS`. Чтобы собрать только установщик, выполните `python3 tools/build.py --ipk-only`. При изменении состава пакета обновите списки в `tools/build.py`. Тесты проверяют оба списка контрольных сумм, ссылки, начальные настройки, права и воспроизводимость сборки.
 
-## Profile rules
+## Тесты формы и снимки экрана
 
-The watcher refreshes DHCPv4 leases and destination addresses about every 30 seconds. Set entries expire after 90 seconds. Rules match the first 20 outbound and 10 reply packets of each selected IPv4 TCP 443 connection. The engine checks the exact TLS hostname. Recheck leases and queue ownership after DNS resolution, and remove only the affected profile's rules and sets.
-
-## Form tests and screenshots
-
-Use Node.js 24, npm and actionlint. The setup script verifies an [OpenWrt 24.10.4 ARM64 image](https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8/) and extracts LuCI modules and the Bootstrap stylesheet into `build/luci/`. Pass a local archive path to `tools/luci.py` to reuse a download.
+Нужны Node.js 24, npm и actionlint. Скрипт `tools/luci.py` проверяет [образ OpenWrt для ARM64](https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8/) и извлекает LuCI в `build/luci/`. Если архив уже скачан, передайте путь к нему аргументом.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -27,22 +23,18 @@ npm test
 actionlint .github/workflows/build.yaml
 ```
 
-Run `npm run screenshots` with Chrome or set `CHROME_BIN` to a Chromium executable. The screenshots use simulated devices and counters. Keep real device details out of the repository.
+Для снимков экрана запустите `npm run screenshots` с Chrome или укажите путь к Chromium в `CHROME_BIN`. Используйте только вымышленные данные.
 
-## Optional isolated integration lab
+## Правила профилей
 
-**Run `tests/openwrt.sh` only in a disposable, offline OpenWrt ARM64 container.** It changes services and firewall rules. Isolate the process and network namespaces and start with an empty firewall.
+- Сохраните очередь 300 и её правила IPv4 для TCP-порта 443 в таблице `inet zapret2` (цепочки `postnat` и `prenat`). Профили используют очереди 302–304, метку пакета `0x20000000` и метку соединения `0x40000000`.
+- Примерно каждые 30 секунд читайте `/tmp/dhcp.leases` и обновляйте адреса назначения. Записи в наборах действуют 90 секунд. Без подходящей аренды пропускайте DNS. После ответа DNS от `127.0.0.1` повторно проверяйте аренды и владельца очереди.
+- В очередь попадают до 20 исходящих и до 10 ответных пакетов каждого подходящего соединения. Проверяйте точное имя хоста в TLS. Удаляйте только правила и наборы своего профиля.
 
-Mount the IPK in `/packages`, the engine, Lua and sample files in `/engine.tar` relative to `/opt/zapret2`, and the required libraries in `/libs.tar` relative to `/usr/lib`. Set `Z2P_DISPOSABLE_LAB=yes` inside the container only. For the upgrade test, mount an earlier two-domain package at `/fixtures/previous.ipk`. CI skips this lab.
+## Изолированный стенд
 
-## Сборка и тесты
+**Запускайте `tests/openwrt.sh` только в одноразовом контейнере OpenWrt ARM64 без доступа к сети.** Скрипт меняет настройки служб и файрвола. Изолируйте пространства имён процессов и сети. Начните с пустого набора правил. В CI этот тест не запускается.
 
-В корне проекта выполните команды из первого блока. Нужен Python 3.10 или новее. Сборка работает без сети. В `dist/` появятся IPK, архив исходников, ZIP и `SHA256SUMS`. Чтобы собрать только установщик, выполните `python3 tools/build.py --ipk-only`.
-
-Для тестов LuCI установите Node.js 24 и npm. Для проверки файла сборки нужен `actionlint`. Команды из второго блока извлекают модули LuCI и стили Bootstrap из образа OpenWrt 24.10.4 для ARM64 и запускают тесты. Снимки экрана можно обновить командой `npm run screenshots` в Chrome или Chromium. Используйте вымышленные адреса устройств.
-
-При изменении правил учитывайте, что скрипт обновляет адреса примерно каждые 30 секунд. Записи в наборах nftables действуют 90 секунд. В очередь попадают первые 20 исходящих и 10 ответных пакетов выбранного соединения IPv4 на TCP-порту 443. Движок проверяет точное имя хоста в TLS. После ответа DNS повторно проверьте аренды DHCP и владельца очереди. При остановке удаляйте только правила и наборы своего профиля.
-
-**Не запускайте `tests/openwrt.sh` на роутере или рабочем компьютере.** Скрипт меняет настройки служб и межсетевого экрана. Для него нужен [отдельный контейнер без доступа к сети](#optional-isolated-integration-lab).
-
-[Как подготовить выпуск](RELEASE.md#как-подготовить-выпуск)
+- Подключите IPK в `/packages`. В `/engine.tar` нужны файлы относительно `/opt/zapret2` (движок, скрипты Lua с `zapret-auto.lua` и образец TLS), в `/libs.tar` — библиотеки относительно `/usr/lib`.
+- Сохраните доступ к `/proc/<pid>/exe` после перехода движка на пользователя daemon. Задайте `Z2P_DISPOSABLE_LAB=yes` только внутри контейнера.
+- Для проверки обновления дополнительно подключите предыдущий IPK по пути `/fixtures/previous.ipk`.

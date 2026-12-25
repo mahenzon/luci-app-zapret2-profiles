@@ -35,6 +35,7 @@ jobs:
             app/etc/init.d/zapret2-profiles app/usr/libexec/zapret2-profiles/{run,status} \
             control/{prerm,postinst,postrm} tests/{runtime,openwrt}.sh
           node --check app/www/luci-static/resources/view/zapret2-profiles.js
+          node --check app/www/luci-static/resources/z2profiles/strategy.js
           node --check tools/screenshots.js
       - name: Test rules and LuCI with synthetic clients
         run: |
@@ -124,7 +125,7 @@ jobs:
                 (!r.tag_name || r.tag_name.startsWith('untagged-')));
               if (existing) throw new Error('Review the existing untagged draft: ' + existing.html_url);
               const base = `${context.serverUrl}/${repo.owner}/${repo.repo}/blob/${tag}`;
-              const body = `[Инструкция](${base}/README.md) · [English guide](${base}/README.en.md) · opkg · DHCPv4 · IPv4 TCP/443`;
+              const body = `[Инструкция](${base}/README.md) · [English guide](${base}/README.en.md) · opkg · IPv4 TCP/443`;
               ({ data: release } = await api.createRelease({
                 ...repo, tag_name: tag, target_commitish: context.sha,
                 name: title, body, draft: true, generate_release_notes: false
@@ -143,5 +144,6 @@ jobs:
                   (asset.digest && asset.digest !== 'sha256:' + hash))
                 throw new Error('Review conflicting or incomplete draft asset: ' + name);
             }
-            core.notice('Draft ready for review: ' + release.html_url);
+            core.notice([`Draft ${tag} ready for review at ${release.html_url}`, 'SHA-256',
+              ...files.map(f => `${f.hash}  ${f.name}`)].join('\n'));
             await core.summary.addLink('Review the release draft', release.html_url).write();

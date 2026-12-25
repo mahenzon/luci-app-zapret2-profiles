@@ -1,76 +1,83 @@
-# Setup and troubleshooting
+# Настройка и диагностика
 
-[Installation](../README.en.md) · [По-русски](COMPATIBILITY.ru.md)
+[Установка](../README.md) · [English](COMPATIBILITY.en.md)
 
-## Compatibility
+## Совместимость
 
-Use OpenWrt with LuCI, `opkg`, `firewall4` and [remittor's Zapret2](https://github.com/remittor/zapret-openwrt). The original Zapret and firmware with only `apk` are unsupported.
+Нужны OpenWrt с LuCI, `opkg`, `firewall4` и [Zapret2 от remittor](https://github.com/remittor/zapret-openwrt) на очереди 300. Первый Zapret и прошивки только с `apk` не поддерживаются.
 
-The router must send packets to the main Zapret2 service through queue 300. After installation, open **Services → Zapret2 Profiles** and click **Refresh status**. The message `Main Zapret2 is running on queue 300.` confirms that the app found the main service and its rules.
+Профили работают только с IPv4 на TCP-порту 443. Правила для IPv6 и QUIC не меняются. Сайты с общим IP-адресом могут попасть в одну очередь, но стратегия сработает только при точном совпадении имени хоста в TLS.
 
-Profiles cover IPv4 TCP port 443 only. IPv6 and QUIC keep their existing handling. If two sites share an IP address, the first packets for the other site on the selected device can also enter the profile queue.
+### Расход ресурсов
 
-### Why the example uses a TV
+- **Место на роутере** — около 18 КиБ для IPK и 48 КиБ для распакованных файлов. Оставьте запас для служебных данных, настроек и недостающих зависимостей.
+- **Память в простое** — около 1,7 МиБ для одного профиля телевизора или 4,7 МиБ суммарно для трёх профилей с большими пользовательскими стратегиями. Оценка учитывает только процессы пакета в тестовом контейнере ARM64.
+- **Проверка** — свободное место и память видны в LuCI в разделе **Статус → Обзор**. Чтобы проверить загрузку процессора, запустите `top` по SSH во время просмотра видео.
 
-On a Samsung Tizen TV (2024), YouTube worked over IPv6 in the browser. When the official YouTube app opened on the same TV, IPv4 connections to YouTube stalled. The app showed a network error after about 30 seconds.
+## Другие устройства и домены
 
-With a separate profile on a pre-release build, the app signed in, loaded the feed and thumbnails, and started 4K playback. Results depend on the ISP and device. Test the app that originally failed.
+Если домены и стратегия совпадают, добавьте устройства в **Devices** одного профиля. Это сэкономит память. Для других настроек откройте **Profile 2** или **Profile 3**, отметьте **Use this profile**, выберите устройства и стратегию.
 
-| Router | OpenWrt | nfqws2 |
-| --- | --- | --- |
-| Cudy WR3000S v1 | 24.10.4 | 0.9.20260307 |
+- В профиле может быть до 16 устройств и 8 доменов. Устройство может входить только в один включённый профиль.
+- В **Exact domains** вводите по одному домену в ASCII или Punycode, без схемы, пути и звёздочек.
+- Отключите пустые профили, включите **Enable profiles** и нажмите **Сохранить и применить**.
 
-## Troubleshooting
+## Свои стратегии
 
-Open **Services → Zapret2 Profiles** and click **Refresh status**. [Fresh installations](images/setup.png) start with profiles off. If you reinstall, `opkg` may retain earlier settings.
+1. Нажмите [**Edit**](images/editor.png) рядом с **Strategy**, чтобы изменить копию шаблона, или выберите **Custom…**.
+2. Вставьте один блок HTTPS или загрузите файл UTF-8 через **Import**. Пишите каждый параметр с новой строки. Пустые строки и комментарии с `#` сохранятся.
+3. Исправьте ошибки, нажмите **Сохранить и применить** и проверьте приложение. **Syntax checked** означает, что синтаксис верный. Поддержка параметров зависит от версии движка.
 
-| Symptom | What to check |
+Нажмите **Save as preset**, введите имя и выберите **Add preset → Сохранить и применить**. Можно сохранить до восьми общих шаблонов. Если изменить или удалить шаблон, копии в профилях сохранятся. Нераспознанные шаблоны остаются в настройках, но в списке не видны.
+
+**Restore preset** возвращает последнюю встроенную стратегию. **Export** сохраняет текст с комментариями, без списков устройств и доменов. Проверьте комментарии перед отправкой.
+
+### Какие параметры можно задать
+
+- Один блок TLS для IPv4 на TCP-порту 443, до 8 КиБ и 64 параметров по 512 символов.
+- Из `NFQWS2_OPT` копируйте блок до `--new`, исключая эту строку. Профиль сам подставит фильтры. Заголовки `--filter-tcp=443` и `--filter-l7=tls <HOSTLIST>` можно оставить. Другие порты, смена очереди, пути к файлам и произвольный код Lua запрещены.
+- Для `--lua-desync` доступны `fake`, `multisplit`, `multidisorder`, `multidisorder_legacy`, `fakedsplit`, `fakeddisorder` и `hostfakesplit`. Для образца из стратегии телевизора укажите `blob=z2p_google`.
+- В числовых диапазонах нужен разделитель. С `-` верхняя граница входит в диапазон, с `<` остаётся за его пределами. Примеры — `--in-range=-d1000`, `--out-range=n1-n4` и `--out-range=n1-`.
+- Для чередования стратегий укажите диапазоны перед `--lua-desync=circular`, затем `--payload=tls_client_hello` и действия с номерами `strategy=1`, `strategy=2` и далее без пропусков. [Инструкция Zapret2](https://github.com/bol-van/zapret2/blob/master/docs/manual.md)
+
+## Диагностика
+
+Откройте **Службы → Zapret2 Profiles → Refresh status**. [После первой установки](images/setup.png) профили выключены. При повторной установке настройки могут сохраниться.
+
+| Что видно | Что проверить |
 | --- | --- |
-| Dependencies missing during installation | Go to **System → Software**, click **Update lists…** and retry the IPK installation. |
-| Titles load but thumbnails stay gray | Add `i.ytimg.com` to **Exact domains** if missing. Save, wait 30 seconds and scroll to new rows. |
-| The YouTube feed won't load | Check for both `www.youtube.com` and `youtube.com` in the profile. Confirm you selected the right device under **Devices**. |
-| No matching DHCP lease | Turn on the device and check its MAC address. Wi-Fi and Ethernet use different addresses. DHCP reservations work. A static IP set on the device without a DHCP lease won't match. |
-| No IPv4 DNS answers | Check domain spelling and the router's DNS. At least one public IPv4 address is required. |
-| Active but the packet count stays flat | Reopen the app and click **Refresh status**. Check for IPv6, QUIC, different DNS answers on the device or traffic offloading. |
-| Waiting for Zapret2 | Check the main service, queue 300 and the Zapret2 files. |
-| Check worker or queue conflict, Firewall update failed or Refresh overdue | Check the system log and queues 302–304. After fixing the cause, restart `zapret2-profiles` under **System → Startup**. |
-| Cannot read live status | Sign out of LuCI and sign back in. |
+| Не хватает зависимостей | Нажмите **Система → Пакеты → Обновить списки…** и повторите установку. |
+| При обновлении в разделе **Errors** появилась строка `resolve_conffiles` про `zapret2_profiles-opkg` | `opkg` сохранил ваши настройки и записал новые значения по умолчанию в отдельный файл. Проверьте версию пакета в **Система → Пакеты → Установлено** и нажмите **Refresh status** в Zapret2 Profiles. |
+| Нет ленты или обложек | Проверьте **Devices** и **Exact domains**. Для ленты нужны `www.youtube.com` и `youtube.com`, для обложек — `i.ytimg.com`. Примените изменения и проверьте через 30 секунд. |
+| No matching DHCP lease | Включите устройство и проверьте MAC-адрес Wi-Fi или Ethernet. Можно закрепить IP в DHCP. Статический IP без аренды не подойдёт. |
+| No IPv4 DNS answers | Проверьте домены и DNS роутера. Нужен хотя бы один публичный IPv4-адрес. |
+| Active, счётчик не растёт | Перезапустите приложение и обновите статус. Проверьте IPv6, QUIC, различия в ответах DNS и ускорение трафика. |
+| Waiting for Zapret2 | Проверьте основную службу, очередь 300, `flock` и файлы в `/opt/zapret2/`. |
+| Circular needs zapret-auto.lua | Проверьте `/opt/zapret2/lua/zapret-auto.lua` или отключите чередование стратегий. |
+| Конфликт очередей, ошибка файрвола или задержка обновления | Проверьте системный журнал и очереди 302–304. Устраните причину и перезапустите `zapret2-profiles` в разделе **Система → Автозапуск**. |
+| Cannot read live status | Заново войдите в LuCI. |
+| Ошибка в стратегии мешает отключить профиль | Снимите галочку **Use this profile** или **Enable profiles**, нажмите **Сохранить и применить** и подтвердите сброс ошибочных правок. Сохранённые стратегии останутся. |
 
-### Router checks
+Команда `/usr/libexec/zapret2-profiles/status` по SSH ничего не меняет. Строка `core ready` подтверждает наличие файлов, владельца очереди 300 и правил файрвола.
 
-Run `/usr/libexec/zapret2-profiles/status` over SSH for a read-only summary. The line `core ready` confirms the required files, queue 300 owner and main rules. You still need to test playback.
+## Проверка скачанного файла
 
-- Check for `luci-base`, `rpcd-mod-file`, `rpcd-mod-luci`, `flock`, nftables with NFQUEUE and connection accounting.
-- Under `/opt/zapret2/`, check for `nfq2/nfqws2`, `lua/zapret-lib.lua`, `lua/zapret-antidpi.lua` and `files/fake/tls_clienthello_www_google_com.bin`.
-- The `inet zapret2` table needs IPv4 TCP 443 rules on queue 300 in both `postnat` and `prenat`. Profiles use queues 302, 303 and 304, packet mark `0x20000000` and connection mark `0x40000000`.
-- The router must record DHCPv4 leases in `/tmp/dhcp.leases` and answer DNS requests on `127.0.0.1`.
+Сверьте SHA-256 установщика со строкой в `SHA256SUMS` из того же выпуска. ZIP распакуйте в пустую папку. В ней выполните `sha256sum -c SHA256SUMS` в Linux или `shasum -a 256 -c SHA256SUMS` в macOS.
 
-## Other devices and domains
+## Резервная копия
 
-To use the YouTube preset on another device, select it under **Profile 1 → Devices**. Add any other devices that need the same settings to this list. Devices in one profile share an nfqws2 process. [Resource use](../PERFORMANCE.md)
-
-For different domains or a different strategy, open **Profile 2** or **Profile 3**. Check **Use this profile**, select devices under **Devices** and choose a **Strategy**. Add each hostname separately under **Exact domains**. Use ASCII or Punycode without `https://`, paths or wildcards.
-
-Each profile supports up to 16 devices and 8 domains. Each device can belong to one enabled profile. Uncheck **Use this profile** on any empty profiles. Check **Enable profiles** and click **Save & Apply**.
-
-## Verify a download
-
-Compare the installer’s SHA-256 with its entry in `SHA256SUMS` from the same release. If you downloaded `luci-app-zapret2-profiles_1.0.0.zip`, extract it into an empty folder. In that folder, run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS.
-
-## Backup
-
-Settings live in `/etc/config/zapret2_profiles`. Before flashing firmware, run this command on your computer. Replace `ROUTER` with the router's address. Keep the backup private because it contains MAC addresses and domains.
+Выполните на компьютере, заменив `ROUTER` адресом роутера. Не публикуйте копию. В ней есть MAC-адреса и домены.
 
 ```sh
 ssh root@ROUTER 'uci export zapret2_profiles' > my-profiles.uci
 ```
 
-After a clean installation of Zapret2 and the IPK, review your backup. The following command replaces the profile settings and leaves profiles off. Check the device list in LuCI before enabling them again.
+После переустановки Zapret2 и IPK проверьте копию. Команда ниже заменит настройки профилей и оставит их выключенными. Перед включением проверьте список устройств.
 
 ```sh
 ssh root@ROUTER 'uci import zapret2_profiles && uci set zapret2_profiles.main.enabled=0 && uci commit zapret2_profiles && /etc/init.d/zapret2-profiles reload' < my-profiles.uci
 ```
 
-## Uninstall
+## Удаление
 
-Uncheck **Enable profiles** and click **Save & Apply**. Under **System → Software → Installed**, remove `luci-app-zapret2-profiles`. The main Zapret2 installation stays in place. A modified configuration file may remain.
+Снимите галочку **Enable profiles**, нажмите **Сохранить и применить** и удалите `luci-app-zapret2-profiles` в разделе **Система → Пакеты → Установлено**. Основной Zapret2 останется на роутере. Изменённые настройки могут сохраниться в `/etc/config/zapret2_profiles`.

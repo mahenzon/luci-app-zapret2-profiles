@@ -24,9 +24,10 @@ profile_state() {
     if [ "$enabled" != 1 ]; then
         echo off; return
     fi
-    spec=$(unique_profile "$slot")
+    select_profile "$slot"
     code=$?
     case $code in
+        4) echo auto_missing; return ;;
         3) echo off; return ;;
         2) echo duplicate; return ;;
         0) ;;
@@ -48,5 +49,6 @@ profile_state() {
 }
 for id in $SLOTS; do
     select_slot "$id" || exit 1
-    echo "$slot $(profile_state)"
+    printf '%s ' "$slot"
+    profile_state
 done

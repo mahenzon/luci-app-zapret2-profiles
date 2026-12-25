@@ -51,10 +51,10 @@ with zipfile.ZipFile(io.BytesIO(assets[bundle])) as archive:
     contents = {name: archive.read(name) for name in archive.namelist()}
     require(len(contents) == len(archive.namelist()), "Duplicate ZIP entries")
 verify(contents)
-for guide in ("README.md", "README.en.md", "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.ru.md"):
+guides = {"README.md", "README.en.md", "docs/COMPATIBILITY.md", "docs/COMPATIBILITY.en.md"}
+require({name for name in contents if name.endswith(".md")} == guides, "Expected only user guides in ZIP")
+for guide in guides:
     require(contents.get(guide) == (ROOT / guide).read_bytes(), f"Missing or outdated guide: {guide}")
-require(not {"docs/RELEASE.md", "docs/DEVELOPMENT.md"}.intersection(contents),
-        "Keep maintainer instructions in the source archive")
 for name in (ipk, src):
     require(contents[name] == assets[name], f"ZIP contains a different {name}")
 for name, data in contents.items():
@@ -80,7 +80,9 @@ conf = "etc/config/zapret2_profiles"
 require(control["conffiles"].strip() == ("/" + conf).encode() and modes[conf] == 0o600,
         "Expected private conffile")
 require(re.findall(rb"(?m)^\s*option enabled (.+)$", payload[conf]) == [b"'0'"]
-        and b"devices" not in payload[conf], "Personal settings in defaults")
+        and not any(word in payload[conf] for word in (b"devices", b"custom", b"preset")), "Personal settings in defaults")
+require("usr/libexec/zapret2-profiles/strategy.awk" in payload and
+        "www/luci-static/resources/z2profiles/strategy.js" in payload, "Missing strategy editor or validator")
 require(re.findall(rb"list domains1 '([^']+)'", payload[conf])
         == [b"www.youtube.com", b"youtube.com", b"i.ytimg.com"], "Wrong TV defaults")
 for name, data in payload.items():
@@ -91,6 +93,8 @@ for name, data in payload.items():
         require(modes[name] == 0o755, f"Not executable: {name}")
 
 source, _ = unpack(assets[src])
+for guide in ("docs/DEVELOPMENT.md", "docs/DEVELOPMENT.en.md", "docs/RELEASE.md", "docs/RELEASE.en.md"):
+    require("zapret2-profiles/" + guide in source, f"Missing maintainer guide: {guide}")
 license_text = (ROOT / "LICENSE").read_bytes()
 require(contents.get("LICENSE") == source.get("zapret2-profiles/LICENSE") == license_text,
         "Release archives must include the project license")
@@ -106,7 +110,8 @@ with tempfile.TemporaryDirectory() as tmp:
         target.write_bytes(data)
     if (ROOT / ".git").exists():
         tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
-        missing = [p for p in tracked if p and "zapret2-profiles/" + p not in source]
+        # The build uses the working tree. The index still lists unstaged deletions.
+        missing = [p for p in tracked if p and "zapret2-profiles/" + p not in source and (ROOT / p).exists()]
         require(not missing, f"Tracked files missing from source archive {missing}")
     subprocess.run([sys.executable, "tools/build.py"], cwd=project, check=True)
     for name, data in assets.items():
@@ -114,8 +119,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Check that a developer's personal UCI export cannot silently replace the defaults.
     config = project / "app" / conf
-    config.write_bytes(payload[conf] + b"\n\tlist devices1 '02:00:00:00:00:01'\n")
-    result = subprocess.run([sys.executable, "tools/build.py", "--ipk-only"], cwd=project,
-                            capture_output=True)
-    require(result.returncode and b"Refusing to distribute" in result.stderr, "Unsafe config accepted")
+    for private in (b"list devices1 '02:00:00:00:00:01'", b"option custom3 '--lua-desync=multisplit'",
+                    b"list presets 'private'", b"option preset2 'saved:Private'"):
+        config.write_bytes(payload[conf] + b"\n\t" + private + b"\n")
+        result = subprocess.run([sys.executable, "tools/build.py", "--ipk-only"], cwd=project,
+                                capture_output=True)
+        require(result.returncode and b"Refusing to distribute" in result.stderr, "Unsafe config accepted")
 print("Release manifests, offline links, IPK defaults, permissions and source rebuild passed")
